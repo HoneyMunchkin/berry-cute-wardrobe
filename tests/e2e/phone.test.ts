@@ -1,5 +1,6 @@
 import { createRequire } from 'node:module';
-import { mkdirSync, readdirSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, readFileSync, readdirSync } from 'node:fs';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { admin, sql, totp } from '../security/helpers';
 
@@ -107,6 +108,47 @@ it('changes the weather town, and copes when the weather is down', async () => {
   expect(sql(`select latitude || ',' || longitude from public.settings s join public.household_members m using (household_id) where user_id = '${id}'`)).toBe('-41.27,173.28');
   sky = null; await page.goto('about:blank'); await page.goto(SITE); await page.getByText('Can’t get the weather').waitFor(); await page.getByRole('button', { name: 'Feels like outside: more' }).click(); expect((await names()).length).toBeGreaterThan(0); await shot('19-no-weather', true);
 });
+it('shows gaps, a duplicate warning and a wish list', async () => {
+  sky = { feels: 16, high: 22, low: 11, uv: 9, rain: 0, wind: 22 };
+  await page.goto(`${SITE}#/next`); await page.getByRole('heading', { name: 'Size 00 compared with 000' }).waitFor(); await shot('20-gaps', true); await fits();
+  await page.getByRole('listitem').filter({ hasText: 'Bodysuit' }).getByRole('button', { name: 'Add to wish list' }).click(); await page.getByText('On the list').waitFor();
+  await page.goto(`${SITE}#/wishes`); await page.getByText('Size 00', { exact: true }).waitFor(); await page.getByLabel('What is it?').fill('Merino hat'); await page.getByRole('button', { name: 'Add to list' }).click(); await page.getByText('Merino hat').waitFor(); await shot('21-wishes', true); await fits();
+  await page.getByRole('listitem').filter({ hasText: 'Merino hat' }).getByRole('button', { name: 'Got it' }).click(); await page.getByRole('heading', { name: 'Got', exact: true }).waitFor();
+  await page.goto(`${SITE}#/add`); await page.getByLabel('Name', { exact: true }).fill('leggings'); await pick('Type').selectOption('bottoms'); await pick('NZ size').selectOption('_000'); await page.getByText('You may already have this').waitFor(); await shot('22-duplicate', true);
+});
+it('exports, makes a locked backup, and restores it into an empty wardrobe', async () => {
+  const save = async (p: any) => { const [d] = await Promise.all([p.waitForEvent('download'), p.getByRole('link', { name: 'Save the file' }).click()]); const f = `${SHOTS}/${d.suggestedFilename()}`; await d.saveAs(f); return f; };
+  await page.goto(`${SITE}#/backup`); await page.getByRole('button', { name: 'Photos and spreadsheet (ZIP)' }).click(); const z = await save(page);
+  const listed = JSON.parse(execFileSync('python3', ['-I', '-c', 'import zipfile,sys,json\nz=zipfile.ZipFile(sys.argv[1]);assert z.testzip() is None;print(json.dumps(z.namelist()))', z], { encoding: 'utf8' }));
+  expect(listed).toHaveLength(6); expect(listed[0]).toBe('clothes.csv');
+  const lock = 'sample backup words 1'; await page.getByLabel('Backup password').fill(lock); await page.getByLabel('Type it again').fill(lock); await page.getByRole('button', { name: 'Make a backup' }).click();
+  await page.getByText('Ready and checked: 12 items and 5 photos.').waitFor({ timeout: 20000 }); await shot('23-backup', true); await fits(); const f = await save(page);
+  const raw = readFileSync(f); for (const word of ['Pip', 'romper', 'Leggings', 'JFIF']) expect(raw.includes(word)).toBe(false);
+  // Refuses to touch a wardrobe with things in it.
+  const put = async (p: any, w: string) => { await p.getByLabel('Backup file').setInputFiles(f); await p.getByLabel('Password for this file').fill(w); await p.getByRole('button', { name: 'Restore' }).click(); };
+  await put(page, lock); await page.getByText('already has other things in it').waitFor();
+
+  // A second, empty household stands in for a fresh start after losing everything.
+  const mail = `fresh-${Date.now()}@example.test`, id2 = (await admin.auth.admin.createUser({ email: mail, password, email_confirm: true })).data.user!.id;
+  sql(`with h as (insert into public.households (name) values ('Fresh') returning id) insert into public.household_members select id, '${id2}', 'owner' from h`);
+  const ctx = await browser.newContext({ ...devices['iPhone 13'], defaultBrowserType: undefined }), p2 = await ctx.newPage(); p2.setDefaultTimeout(8000); await ctx.route('https://api.open-meteo.com/**', (r: any) => r.fulfill({ json: forecast() }));
+  await p2.goto(SITE); await p2.getByLabel('Email').fill(mail); await p2.getByLabel('Password').fill(password); await p2.getByRole('button', { name: 'Log in' }).click();
+  await p2.getByLabel('6-digit code').fill(totp(await p2.locator('.secret').innerText())); await p2.getByRole('button', { name: 'Continue' }).click(); await p2.getByText('The drawers are empty').waitFor(); await p2.goto(`${SITE}#/backup`);
+  await put(p2, 'not the password'); await p2.getByText('doesn’t open this file').waitFor();
+  // Cut the connection part-way, reload, then run it again.
+  let n = 0; await ctx.route('**/storage/v1/object/wardrobe/**', (r: any) => r.request().method() === 'POST' && ++n === 3 ? r.abort() : r.fallback());
+  await put(p2, lock); await p2.getByText('stopped part-way').waitFor(); await p2.reload(); await p2.getByLabel('Backup file').waitFor(); await put(p2, lock); await p2.getByText('Everything is back').waitFor({ timeout: 15000 }).catch(async () => { throw new Error(await p2.locator('main').innerText()); });
+  // Every table compared, ignoring only ids and the times rows were written.
+  const pieces: Record<string, string> = {
+    children: "select nickname,birth_date,due_date from public.children where household_id=H", measurements: "select measured_on,height_cm,weight_kg,head_cm from public.measurements where household_id=H",
+    items: "select to_jsonb(i)-'id'-'household_id'-'child_id'-'created_at'-'updated_at'-'created_by'-'archived_at'||jsonb_build_object('kid',(select nickname from public.children c where c.id=i.child_id)) from public.items i where household_id=H",
+    events: "select i.name,e.kind,e.from_status,e.to_status,e.event_date,e.note,row_number() over (partition by i.id order by e.id) from public.item_events e join public.items i on i.id=e.item_id where e.household_id=H",
+    outfits: "select o.name,o.place,o.saved,i.name,x.position from public.outfits o join public.outfit_items x on x.outfit_id=o.id join public.items i on i.id=x.item_id where o.household_id=H",
+    worn: "select w.worn_on,w.undone_at is null,o.place from public.wear_log w join public.outfits o on o.id=w.outfit_id where w.household_id=H", wishes: "select name,type,nz_size,note,got_at is null,archived_at is null from public.wishes where household_id=H",
+    settings: "select place_name,latitude,longitude from public.settings where household_id=H", photos: "select i.name,p.position,o.metadata->>'size',o.metadata->>'eTag' from public.item_photos p join public.items i on i.id=p.item_id join storage.objects o on o.name=p.path where p.household_id=H" };
+  for (const [what, q] of Object.entries(pieces)) { const read = (u: string) => sql(q.replace('=H', `=(select household_id from public.household_members where user_id='${u}')`)).split('\n').sort(); const was = read(id); expect(was[0], what).not.toBe(''); expect(read(id2), what).toEqual(was); }
+  await p2.waitForFunction(() => [...document.images].some((i) => i.naturalWidth > 0)); await ctx.close();
+}, 60000);
 it('stores photos without location data, and only app files offline', async () => {
   const p = sql(`select path from public.item_photos p join public.household_members m using (household_id) where m.user_id = '${id}' limit 1`);
   const b = Buffer.from(await (await admin.storage.from('wardrobe').download(p)).data!.arrayBuffer());

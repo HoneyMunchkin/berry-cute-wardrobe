@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import * as O from '../lib/options';
+import { lookalikes } from '../lib/planning';
 import { preparePhoto, toBase64, uploadPhoto, type NewPhoto } from '../lib/photos';
 import { useStore } from '../lib/store';
 import { db } from '../lib/supabase';
@@ -15,7 +16,7 @@ const MAX_PHOTOS = 3;
 const SIZE_OPTIONS = Object.fromEntries(O.SIZES.map((s) => [`_${s}`, s]));
 
 export function ItemForm({ item }: { item?: Item }) {
-  const { household, child, children, photos: saved, reload, say } = useStore();
+  const { household, child, children, items, photos: saved, reload, say } = useStore();
   const [v, setV] = useState<ItemFields>(() => item ? Object.fromEntries(FIELDS.map((k) => [k, item[k]])) as ItemFields : { ...BLANK, child_id: child?.id ?? null });
   const [fresh, setFresh] = useState<NewPhoto[]>([]), [ai, setAi] = useState<'idle' | 'busy' | 'done' | string>('idle');
   const [error, setError] = useState(''), [busy, setBusy] = useState(false), [reading, setReading] = useState(false);
@@ -81,6 +82,7 @@ export function ItemForm({ item }: { item?: Item }) {
     say({ text: 'Photo removed', undo: async () => { await db.from('item_photos').update({ hidden_at: null }).eq('id', photo); await reload(); say(null); } });
   };
 
+  const twins = v.type && v.name.trim() ? lookalikes(items, { ...v, name: v.name }, item?.id) : [];
   const left = MAX_PHOTOS - kept.length - fresh.length;
   return <><Top title={item ? 'Edit item' : 'Add an item'} /><main><form onSubmit={save} className="form">
     <section aria-label="Photos"><div className="shots">
@@ -116,6 +118,7 @@ export function ItemForm({ item }: { item?: Item }) {
       {children.length > 0 && <Select label="For" value={v.child_id} options={Object.fromEntries(children.map((c) => [c.id, c.nickname]))} blank="Anyone" onChange={set('child_id')} />}
       <Check label="Favourite" checked={v.favourite} onChange={set('favourite')} /><Check label="Keepsake" checked={v.keepsake} onChange={set('keepsake')} />
     </details>
+    {twins.length > 0 && <p className="note" role="status"><b>You may already have this.</b> {twins.map((t) => t.name).join(', ')}: same type and size. You can still save it.</p>}
     {error && <p className="error" role="alert">{error}</p>}
     <button className="primary" disabled={busy || reading}>{busy ? 'Saving…' : item ? 'Save changes' : 'Save item'}</button>
     {item && <button type="button" className="quiet" onClick={() => go(`/item/${item.id}`)}>Cancel</button>}

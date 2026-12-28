@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { admin, anon, JPEG, KEY, person, sql, token, URL_, type Person } from './helpers';
 
-const TABLES = ['households', 'household_members', 'children', 'measurements', 'items', 'item_photos', 'item_events', 'ai_usage', 'settings', 'outfits', 'outfit_items', 'wear_log'];
+const TABLES = ['households', 'household_members', 'children', 'measurements', 'items', 'item_photos', 'item_events', 'ai_usage', 'settings', 'outfits', 'outfit_items', 'wear_log', 'wishes'];
 const BUCKET = 'wardrobe';
 let a: Person, b: Person, child: string, item: string, path: string, outfit: string;
 
@@ -20,7 +20,7 @@ beforeAll(async () => {
   await a.full.from('measurements').insert({ household_id: a.household, child_id: child, height_cm: 61 });
   const o = await a.full.from('outfits').insert({ household_id: a.household, child_id: child, place: 'outdoors', saved: true }).select('id').single(); if (o.error) throw o.error; outfit = o.data.id;
   for (const r of [await a.full.from('outfit_items').insert({ household_id: a.household, outfit_id: outfit, item_id: item }), await a.full.from('wear_log').insert({ household_id: a.household, outfit_id: outfit }),
-    await a.full.from('settings').insert({ household_id: a.household, place_name: 'Christchurch', latitude: -43.53, longitude: 172.63 })]) if (r.error) throw r.error;
+    await a.full.from('settings').insert({ household_id: a.household, place_name: 'Christchurch', latitude: -43.53, longitude: 172.63 }), await a.full.from('wishes').insert({ household_id: a.household, name: 'Hat' })]) if (r.error) throw r.error;
 });
 
 describe('normal use works', () => {
@@ -99,9 +99,10 @@ describe('c. another household', () => {
     expect((await b.full.from('outfits').insert({ ...mine, child_id: child, place: 'sleep' })).error?.code).toBe('23503');
     expect((await b.full.from('outfit_items').insert({ ...mine, outfit_id: outfit, item_id: item })).error?.code).toBe('23503');
     expect((await b.full.from('wear_log').insert({ ...mine, outfit_id: outfit })).error?.code).toBe('23503');
+    expect((await b.full.from('wishes').insert({ ...mine, child_id: child, name: 'X' })).error?.code).toBe('23503');
     expect((await b.full.from('settings').update({ place_name: 'X' }).eq('household_id', a.household).select()).data).toEqual([]);
     expect((await b.full.from('outfits').update({ name: 'X' }).eq('id', outfit).select()).data).toEqual([]);
-    for (const t of ['settings', 'outfits', 'wear_log']) expect((await a.full.from(t).update({ household_id: b.household }).eq('household_id', a.household)).error?.code).toBe('42501');
+    for (const t of ['settings', 'outfits', 'wear_log', 'wishes']) expect((await a.full.from(t).update({ household_id: b.household }).eq('household_id', a.household)).error?.code).toBe('42501');
   });
   it('cannot list, open, link to, replace or add to our photos', async () => {
     const s = b.full.storage.from(BUCKET);

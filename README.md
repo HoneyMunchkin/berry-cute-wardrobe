@@ -15,6 +15,8 @@ A private, installable web app for keeping track of a child's clothes. This repo
 | `npm run build:local`, then `npm run preview:local` | Runs the app on the local copy at localhost:5173 |
 | `npm run build` | Builds the real app, using the two values in `.env.local` |
 
+Setting it up for real: see [SETUP.md](SETUP.md).
+
 ## If a secret is ever committed
 
 Replace the key where it was made, straight away. Deleting the file is not enough, because it stays in the history.

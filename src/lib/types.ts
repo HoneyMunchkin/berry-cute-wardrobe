@@ -12,3 +12,4 @@ export type ItemEvent = { id: number; kind: string; from_status: string | null; 
 export type Outfit = { id: string; child_id: string; name: string | null; place: 'indoors' | 'outdoors' | 'car' | 'sleep'; saved: boolean; archived_at: string | null };
 export type OutfitItem = { outfit_id: string; item_id: string; position: number };
 export type Wear = { id: string; outfit_id: string; worn_on: string; undone_at: string | null };
+export type Wish = { id: string; child_id: string | null; name: string; type: string | null; nz_size: string | null; note: string | null; got_at: string | null; archived_at: string | null };
