@@ -23,7 +23,7 @@ function Details({ child, done }: { child?: Child; done: () => void }) {
   };
   return <form className="form" onSubmit={save}>
     <Field label="Nickname" hint="A nickname is enough. No full name needed."><input required maxLength={40} value={name} onChange={(e) => setName(e.target.value)} /></Field>
-    <div className="two top"><DateBox label="Date of birth" value={born} onChange={setBorn} /><DateBox label="Due date" value={due} onChange={setDue} /></div>
+    <DateBox label="Date of birth" value={born} onChange={setBorn} /><DateBox label="Due date" value={due} onChange={setDue} />
     <p className="hint">Not born yet? Add only the due date. After the birth, one date is enough. If your baby came three or more weeks early, add both so sizes count from the due date.</p>
     {error && <p className="error" role="alert">{error}</p>}<button className="primary">Save</button><button type="button" className="quiet" onClick={done}>Cancel</button></form>;
 }
@@ -41,7 +41,7 @@ function Measure({ child }: { child: Child }) {
   const num = (v: string, f: (s: string) => void, min: number, max: number, step: number) => <input type="number" inputMode="decimal" min={min} max={max} step={step} value={v} onChange={(e) => f(e.target.value)} />;
   return <details><summary>Height and weight</summary><form className="form" onSubmit={save}>
     <div className="two"><Field label="Height (cm)">{num(h, setH, 20, 200, 0.1)}</Field><Field label="Weight (kg)">{num(w, setW, 0.3, 120, 0.01)}</Field></div>
-    <div className="two"><Field label="Head (cm)">{num(head, setHead, 15, 70, 0.1)}</Field><Field label="Measured on"><input type="date" required max={today()} value={on} onChange={(e) => setOn(e.target.value)} /></Field></div>
+    <Field label="Head (cm)">{num(head, setHead, 15, 70, 0.1)}</Field><Field label="Measured on"><input type="date" required max={today()} value={on} onChange={(e) => setOn(e.target.value)} /></Field>
     {error && <p className="error" role="alert">{error}</p>}<button className="outline">Save measurement</button></form>
     {mine.length > 0 && <ol className="history">{mine.map((m) => <li key={m.id}><time>{niceDate(m.measured_on)}</time><span>{[m.height_cm !== null && `${m.height_cm} cm`, m.weight_kg !== null && `${m.weight_kg} kg`, m.head_cm !== null && `head ${m.head_cm} cm`].filter(Boolean).join(', ')}</span></li>)}</ol>}</details>;
 }
