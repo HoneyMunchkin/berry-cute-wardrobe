@@ -4,6 +4,8 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 const run = (...a) => execFileSync('npx', ['supabase', ...a], { stdio: ['ignore', 'ignore', 'inherit'] });
+run('stop'); // Clears anything left from an earlier run.
+await new Promise((r) => setTimeout(r, 2000));
 run('start', '-x', 'studio,imgproxy,logflare,vector,realtime,postgres-meta,mailpit');
 run('db', 'reset');
 const gateway = execFileSync('docker', ['network', 'inspect', 'supabase_network_berry-cute-wardrobe', '-f', '{{(index .IPAM.Config 0).Gateway}}'], { encoding: 'utf8' }).trim();
