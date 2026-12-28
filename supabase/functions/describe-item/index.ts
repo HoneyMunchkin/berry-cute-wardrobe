@@ -5,7 +5,7 @@ import { cleanDraft, COLOURS, LAYERS, MAX_BODY_BYTES, PATTERNS, readImages, SEAS
 
 const MODEL = Deno.env.get('GEMINI_MODEL') ?? 'gemini-3.5-flash-lite';
 const GEMINI_URL = Deno.env.get('GEMINI_BASE_URL') ?? 'https://generativelanguage.googleapis.com';
-const ORIGINS = (Deno.env.get('ALLOWED_ORIGINS') ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+const ORIGINS = (Deno.env.get('ALLOWED_ORIGINS') ?? 'https://honeymunchkin.github.io').split(',').map((s) => s.trim()).filter(Boolean);
 
 const INSTRUCTIONS = `You catalogue baby and children's clothing for a private wardrobe app, in plain New Zealand English.
 Describe only the clothing. Never describe or mention people, faces, places or anything else in the photo.
