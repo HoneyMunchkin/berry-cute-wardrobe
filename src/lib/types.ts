@@ -1,0 +1,11 @@
+export type Child = { id: string; household_id: string; nickname: string; birth_date: string | null; due_date: string | null; archived_at: string | null };
+export type Measurement = { id: string; child_id: string; measured_on: string; height_cm: number | null; weight_kg: number | null; head_cm: number | null };
+export type Photo = { id: string; item_id: string; path: string; position: number };
+export type ItemFields = {
+  child_id: string | null; name: string; description: string | null; nz_size: string | null; label_size: string | null; type: string;
+  layer: string | null; warmth: string | null; tog: number | null; seasons: string[]; colours: string[]; pattern: string | null; fabric: string | null;
+  occasions: string[]; fit: string | null; condition: string | null; source: string | null; giver: string | null; cost: number | null;
+  storage_location: string | null; brand: string | null; quantity: number; favourite: boolean; keepsake: boolean; has_cords: boolean; is_bulky: boolean;
+};
+export type Item = ItemFields & { id: string; household_id: string; status: string; status_date: string; status_note: string | null; archived_at: string | null; created_at: string };
+export type ItemEvent = { id: number; kind: string; from_status: string | null; to_status: string | null; event_date: string; note: string | null };
