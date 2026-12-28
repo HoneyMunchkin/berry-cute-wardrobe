@@ -46,7 +46,12 @@ it('logs in with a password, then an authenticator code', async () => {
 });
 it('adds a child and a measurement', async () => {
   await page.getByRole('button', { name: 'Add your child' }).click();
-  await page.getByLabel('Nickname').fill('Pip'); await page.getByLabel('Date of birth').fill('2026-08-20'); await page.getByRole('button', { name: 'Save' }).click();
+  // Not born yet: a future date of birth is refused, Clear empties it, and the due date alone saves.
+  const born = page.locator('label:has-text("Date of birth") input'), due = page.locator('label:has-text("Due date") input');
+  await page.getByLabel('Nickname').fill('Pip'); await born.fill('2099-06-01'); await due.fill('2099-06-01'); await page.getByRole('button', { name: 'Save' }).click(); await page.getByText('is in the future').waitFor(); await shot('24-dates');
+  await page.getByRole('button', { name: 'Clear date of birth' }).click(); expect(await born.inputValue()).toBe(''); await page.getByRole('button', { name: 'Save' }).click(); await page.getByText(/^due in/).waitFor();
+  expect(sql(`select birth_date is null, due_date from public.children c join public.household_members m using (household_id) where user_id = '${id}'`)).toBe('t|2099-06-01');
+  await page.getByRole('button', { name: /Edit/ }).first().click(); await born.fill('2026-08-20'); await page.getByRole('button', { name: 'Clear due date' }).click(); await page.getByRole('button', { name: 'Save' }).click();
   await page.getByText('Height and weight').click(); await page.getByLabel('Height (cm)').fill('61'); await page.getByLabel('Weight (kg)').fill('5.8');
   await page.getByRole('button', { name: 'Save measurement' }).click(); await page.getByText('61 cm, 5.8 kg').waitFor(); await shot('04-child', true); await fits();
 });

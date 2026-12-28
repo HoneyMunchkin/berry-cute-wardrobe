@@ -5,11 +5,17 @@ import { db } from '../lib/supabase';
 import type { Child } from '../lib/types';
 import { Field, today, Top } from '../ui';
 
+// iPhone's own Reset puts the saved date back instead of emptying the box, so each date has a Clear button.
+const DateBox = ({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) => <div>
+  <Field label={label}><input type="date" min="2000-01-01" value={value} onChange={(e) => onChange(e.target.value)} /></Field>
+  {value && <button type="button" className="link start" aria-label={`Clear ${label.toLowerCase()}`} onClick={() => onChange('')}>Clear</button>}</div>;
+
 function Details({ child, done }: { child?: Child; done: () => void }) {
   const { household, reload, say } = useStore();
   const [name, setName] = useState(child?.nickname ?? ''), [born, setBorn] = useState(child?.birth_date ?? ''), [due, setDue] = useState(child?.due_date ?? ''), [error, setError] = useState('');
   const save = async (e: FormEvent) => {
     e.preventDefault(); if (!born && !due) return setError('Add a date of birth or a due date.');
+    if (born > today()) return setError('That date of birth is in the future. If your baby isn’t here yet, clear it and use the due date.');
     const row = { nickname: name.trim(), birth_date: born || null, due_date: due || null };
     const { error } = child ? await db.from('children').update(row).eq('id', child.id) : await db.from('children').insert({ ...row, household_id: household });
     if (error) return setError('That didn’t save. Try again.');
@@ -17,8 +23,8 @@ function Details({ child, done }: { child?: Child; done: () => void }) {
   };
   return <form className="form" onSubmit={save}>
     <Field label="Nickname" hint="A nickname is enough. No full name needed."><input required maxLength={40} value={name} onChange={(e) => setName(e.target.value)} /></Field>
-    <div className="two"><Field label="Date of birth"><input type="date" min="2000-01-01" value={born} onChange={(e) => setBorn(e.target.value)} /></Field><Field label="Due date"><input type="date" min="2000-01-01" value={due} onChange={(e) => setDue(e.target.value)} /></Field></div>
-    <p className="hint">One date is enough. If your baby came three or more weeks early, add both so sizes count from the due date.</p>
+    <div className="two top"><DateBox label="Date of birth" value={born} onChange={setBorn} /><DateBox label="Due date" value={due} onChange={setDue} /></div>
+    <p className="hint">Not born yet? Add only the due date. After the birth, one date is enough. If your baby came three or more weeks early, add both so sizes count from the due date.</p>
     {error && <p className="error" role="alert">{error}</p>}<button className="primary">Save</button><button type="button" className="quiet" onClick={done}>Cancel</button></form>;
 }
 
