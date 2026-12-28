@@ -1,6 +1,7 @@
 import { useStore } from '../lib/store';
 import { isPast, SIZES } from '../lib/options';
 import { ageText, suggestSize } from '../lib/sizes';
+import { Today } from './Today';
 import { go, Icon, Strawberry } from '../ui';
 
 export function Home() {
@@ -20,6 +21,7 @@ export function Home() {
     <main>
       {children.length > 1 && <div className="tabs" role="group" aria-label="Which child?">{children.map((c) => <button key={c.id} aria-pressed={c.id === child?.id} onClick={() => pickChild(c.id)}>{c.nickname}</button>)}</div>}
       {!child && <section className="card"><h2>Who are the clothes for?</h2><p>Add a nickname and a birth or due date, so sizes and ages work.</p><button className="primary" onClick={() => go('/children')}>Add your child</button></section>}
+      {owned.length > 0 && <Today key={child?.id} />}
       {owned.length === 0 ? <section className="card empty"><Strawberry size={56} /><h2>The drawers are empty</h2><p>Lay an item flat, take a photo, and it lands here.</p>
         <button className="primary" onClick={() => go('/add')}><Icon name="camera" />Add the first item</button></section>
         : <section><h2>In the drawers</h2>

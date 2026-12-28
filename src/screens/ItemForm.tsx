@@ -6,7 +6,7 @@ import { db } from '../lib/supabase';
 import type { Item, ItemFields } from '../lib/types';
 import { Check, Chips, Field, go, Icon, Photo, Select, Top } from '../ui';
 
-const BLANK: ItemFields = { child_id: null, name: '', description: null, nz_size: null, label_size: null, type: '', layer: null, warmth: null, tog: null, seasons: [], colours: [],
+const BLANK: ItemFields = { child_id: null, name: '', description: null, nz_size: null, label_size: null, type: '', layer: null, warmth: null, tog: null, room_min: null, room_max: null, seasons: [], colours: [],
   pattern: null, fabric: null, occasions: [], fit: 'fits_now', condition: 'good', source: null, giver: null, cost: null, storage_location: null, brand: null, quantity: 1,
   favourite: false, keepsake: false, has_cords: false, is_bulky: false };
 const FIELDS = Object.keys(BLANK) as (keyof ItemFields)[];
@@ -25,7 +25,7 @@ export function ItemForm({ item }: { item?: Item }) {
   const kept = item ? saved.get(item.id) ?? [] : [];
   const set = <K extends keyof ItemFields>(k: K) => (x: ItemFields[K]) => setV((o) => ({ ...o, [k]: x }));
   const text = (k: 'description' | 'label_size' | 'fabric' | 'giver' | 'storage_location' | 'brand', max: number) => ({ value: v[k] ?? '', maxLength: max, onChange: (e: { target: { value: string } }) => set(k)(e.target.value) });
-  const number = (k: 'tog' | 'cost') => ({ type: 'number', inputMode: 'decimal' as const, min: 0, value: v[k] ?? '', onChange: (e: { target: { value: string } }) => set(k)(e.target.value === '' ? null : Number(e.target.value)) });
+  const number = (k: 'tog' | 'cost' | 'room_min' | 'room_max') => ({ type: 'number', inputMode: 'decimal' as const, min: 0, value: v[k] ?? '', onChange: (e: { target: { value: string } }) => set(k)(e.target.value === '' ? null : Number(e.target.value)) });
 
   const choose = async (files: FileList | null) => {
     if (!files?.length) return;
@@ -59,7 +59,7 @@ export function ItemForm({ item }: { item?: Item }) {
   const save = async (e: FormEvent) => {
     e.preventDefault(); setBusy(true); setError('');
     try {
-      const clean = Object.fromEntries(Object.entries({ ...v, name: v.name.trim(), tog: v.type === 'sleep_bag' ? v.tog : null }).map(([k, x]) => [k, typeof x === 'string' ? x.trim() || null : x]));
+      const clean = Object.fromEntries(Object.entries({ ...v, name: v.name.trim(), ...(v.type === 'sleep_bag' ? {} : { tog: null, room_min: null, room_max: null }) }).map(([k, x]) => [k, typeof x === 'string' ? x.trim() || null : x]));
       for (const p of fresh) await uploadPhoto(p, household);
       const r = created.current ? await db.from('items').update(clean).eq('id', id.current) : await db.from('items').insert({ ...clean, id: id.current, household_id: household });
       if (r.error) throw r.error;
@@ -98,6 +98,8 @@ export function ItemForm({ item }: { item?: Item }) {
     <div className="two"><Select label="NZ size" value={v.nz_size && `_${v.nz_size}`} options={SIZE_OPTIONS} blank="Not known" onChange={(x) => set('nz_size')(x && x.slice(1))} />
       <Field label="Size on label"><input {...text('label_size', 30)} placeholder="3-6 months" /></Field></div>
     {v.type === 'sleep_bag' && <Field label="TOG" hint="Copy this from the label. It’s left blank if you don’t know."><input {...number('tog')} max={5} step={0.1} /></Field>}
+    {v.type === 'sleep_bag' && <><div className="two"><Field label="Room from (°C)"><input {...number('room_min')} max={40} step={1} /></Field><Field label="Room to (°C)"><input {...number('room_max')} min={v.room_min ?? 0} max={40} step={1} /></Field></div>
+      <p className="hint">Copy the room temperatures from the bag’s own label or guide. The app uses these to choose a bag, and never works them out from the TOG.</p></>}
     <Field label="Description"><textarea rows={3} {...text('description', 400)} /></Field>
     <div className="two"><Select label="Fit" value={v.fit} options={O.FIT} onChange={set('fit')} /><Select label="Warmth" value={v.warmth} options={O.WARMTH} onChange={set('warmth')} /></div>
     <Chips label="Colour" options={O.COLOUR} value={v.colours} onChange={set('colours')} />

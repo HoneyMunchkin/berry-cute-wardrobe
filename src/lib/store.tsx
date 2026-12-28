@@ -1,21 +1,24 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { db } from './supabase';
-import type { Child, Item, Measurement, Photo } from './types';
+import type { Child, Item, Measurement, Outfit, OutfitItem, Photo, Wear } from './types';
+import type { Place } from './weather';
 
 type Toast = { text: string; undo?: () => void } | null;
+export type WearRow = Wear & { child_id: string; place: Outfit['place']; items: string[] };
 type Store = {
+  settings: Place | null; outfits: Outfit[]; outfitItems: OutfitItem[]; wears: WearRow[];
   household: string; children: Child[]; child: Child | null; pickChild: (id: string) => void; measurements: Measurement[]; items: Item[];
   photos: Map<string, Photo[]>; reload: () => Promise<void>; putItem: (i: Item) => void; toast: Toast; say: (t: Toast) => void;
 };
 const Ctx = createContext<Store>(null!);
 export const useStore = () => useContext(Ctx);
 
-async function all<T>(table: string, order: string): Promise<T[]> {
+async function all<T>(table: string, order: string, then = 'id'): Promise<T[]> {
   const out: T[] = [];
   for (let from = 0; ; from += 1000) {
     let q = db.from(table).select('*');
     if (table === 'item_photos') q = q.is('hidden_at', null);
-    const { data, error } = await q.order(order, { ascending: table === 'children' || table === 'item_photos' }).order('id').range(from, from + 999);
+    const { data, error } = await q.order(order, { ascending: table === 'children' || table === 'item_photos' }).order(then).range(from, from + 999);
     if (error) throw error;
     out.push(...(data as T[]));
     if (data.length < 1000) return out;
@@ -27,7 +30,7 @@ export async function setStatus(item: Item, status: string, date: string, note: 
 }
 
 export function StoreProvider({ children: view, onNoHousehold }: { children: ReactNode; onNoHousehold: ReactNode }) {
-  const [data, setData] = useState<{ household: string; kids: Child[]; measurements: Measurement[]; items: Item[]; photos: Photo[] } | null>(null);
+  const [data, setData] = useState<{ household: string; kids: Child[]; measurements: Measurement[]; items: Item[]; photos: Photo[]; settings: Place | null; outfits: Outfit[]; outfitItems: OutfitItem[]; wears: Wear[] } | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'none' | 'error'>('loading');
   const [childId, setChildId] = useState(() => localStorage.getItem('bcw.child'));
   const [toast, say] = useState<Toast>(null);
@@ -37,9 +40,11 @@ export function StoreProvider({ children: view, onNoHousehold }: { children: Rea
       const { data: m, error } = await db.from('household_members').select('household_id').limit(1);
       if (error) throw error;
       if (!m.length) return setState('none');
-      const [kids, measurements, items, photos] = await Promise.all([all<Child>('children', 'created_at'), all<Measurement>('measurements', 'measured_on'),
-        all<Item>('items', 'created_at'), all<Photo>('item_photos', 'position')]);
-      setData({ household: m[0].household_id, kids, measurements, items, photos });
+      const [kids, measurements, items, photos, outfits, outfitItems, wears, set] = await Promise.all([all<Child>('children', 'created_at'), all<Measurement>('measurements', 'measured_on'),
+        all<Item>('items', 'created_at'), all<Photo>('item_photos', 'position'),
+        all<Outfit>('outfits', 'created_at'), all<OutfitItem>('outfit_items', 'outfit_id', 'item_id'), all<Wear>('wear_log', 'worn_on'), db.from('settings').select('place_name,latitude,longitude').limit(1)]);
+      if (set.error) throw set.error;
+      setData({ household: m[0].household_id, kids, measurements, items, photos, outfits, outfitItems, wears, settings: set.data[0] ?? null });
       setState('ready');
     } catch { setState((s) => (s === 'ready' ? s : 'error')); }
   }, []);
@@ -60,7 +65,9 @@ export function StoreProvider({ children: view, onNoHousehold }: { children: Rea
     return {
       household: data.household, children: kids, child: kids.find((c) => c.id === childId) ?? kids[0] ?? null,
       pickChild: (id) => { localStorage.setItem('bcw.child', id); setChildId(id); },
-      measurements: data.measurements, items: data.items.filter((i) => !i.archived_at), photos, reload, toast, say,
+      measurements: data.measurements, items: data.items.filter((i) => !i.archived_at).map((i) => ({ ...i, photo: photos.get(i.id)?.[0]?.path })), photos,
+      settings: data.settings, outfits: data.outfits, outfitItems: data.outfitItems,
+      wears: data.wears.flatMap((w) => { const o = data.outfits.find((x) => x.id === w.outfit_id); return o ? [{ ...w, child_id: o.child_id, place: o.place, items: data.outfitItems.filter((x) => x.outfit_id === o.id).map((x) => x.item_id) }] : []; }), reload, toast, say,
       putItem: (i) => setData((d) => d && ({ ...d, items: d.items.some((x) => x.id === i.id) ? d.items.map((x) => (x.id === i.id ? i : x)) : [i, ...d.items] })),
     };
   }, [data, childId, reload, toast]);

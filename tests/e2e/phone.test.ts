@@ -12,6 +12,12 @@ const shot = async (n: string, full = false) => { await page.waitForTimeout(350)
 const pick = (name: string) => page.getByRole('combobox', { name, exact: true });
 const fits = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 
+let sky: any = { feels: 16, high: 22, low: 11, uv: 9, rain: 0, wind: 22 };
+const forecast = () => { const t0 = Math.floor(Date.now() / 1000), fill = (v: number) => Array(48).fill(v); return { current: { apparent_temperature: sky.feels, precipitation: sky.rain ? 1 : 0, weather_code: 1, wind_speed_10m: sky.wind },
+  daily: { temperature_2m_max: [sky.high], temperature_2m_min: [sky.low] }, hourly: { time: fill(0).map((_, i) => t0 + i * 3600), uv_index: fill(sky.uv), precipitation_probability: fill(sky.rain), wind_speed_10m: fill(sky.wind) } }; };
+const names = async () => (await page.locator('.fit .pieces b').allInnerTexts()) as string[];
+const open = async (s?: any) => { sky = s ?? sky; await page.goto('about:blank'); await page.goto(SITE); await page.getByRole('heading', { name: 'Today’s outfit' }).waitFor(); if (sky) await page.getByText(new RegExp('^Feels like ' + sky.feels)).waitFor(); };
+
 beforeAll(async () => {
   const html = await (await fetch(SITE)).text();
   if (!html.includes('http://127.0.0.1:54321') || html.includes('supabase.co')) throw new Error('This test only runs on a local build. Run npm run build:local first.');
@@ -20,6 +26,8 @@ beforeAll(async () => {
   sql(`with h as (insert into public.households (name) values ('Sample home') returning id) insert into public.household_members select id, '${id}', 'owner' from h`);
   browser = await chromium.launch(); page = await (await browser.newContext({ ...devices['iPhone 13'], defaultBrowserType: undefined })).newPage();
   page.setDefaultTimeout(8000);
+  await page.context().route('https://api.open-meteo.com/**', (r: any) => sky ? r.fulfill({ json: forecast() }) : r.abort());
+  await page.context().route('https://geocoding-api.open-meteo.com/**', (r: any) => r.fulfill({ json: { results: [{ name: 'Nelson', latitude: -41.27078, longitude: 173.28404, admin1: 'Tasman', country: 'New Zealand' }] } }));
   page.on('pageerror', (e: Error) => problems.push(String(e)));
   page.on('console', (m: any) => m.type() === 'error' && problems.push(m.text()));
 });
@@ -73,6 +81,32 @@ it('browses, searches and filters, and keeps the filter after opening an item', 
   await page.getByLabel('Search clothes').fill('knitted'); await page.getByText('1 of 5 items').waitFor();
   await page.goto(`${SITE}#/`); await page.getByText('nearly outgrown').waitFor(); await shot('11-home', true); await fits();
 });
+it('suggests outfits: mild, hot, cold and wet, car and newborn sleep', async () => {
+  sql(`insert into public.items (household_id, name, type, warmth, tog, room_min, room_max, fit, nz_size, colours)
+    select household_id, x.* from public.household_members, (values
+    ('Cream bodysuit','bodysuit','light',null::numeric,null::smallint,null::smallint,'fits_now','000',array['cream']), ('Stripe bodysuit','bodysuit','light',null,null,null,'fits_now','000',array['blue']), ('Merino cardigan','top','medium',null,null,null,'fits_now','000',array['grey']),
+    ('Leggings','bottoms','medium',null,null,null,'fits_now','000',array['grey']), ('Rain suit','outerwear','medium',null,null,null,'fits_now','000',array['yellow']), ('Wool beanie','hat','warm',null,null,null,'fits_now','000',array['cream']),
+    ('Light sleep bag','sleep_bag',null,1.0,20,24,'fits_now','000',array['pink'])) x where user_id = '${id}'`);
+  await open(); await fits(); await shot('13-mild', true); expect((await names()).length).toBeGreaterThanOrEqual(2);
+  await page.getByRole('button', { name: 'Sleep' }).click(); expect(await names()).toEqual(['Cotton sleepsuit', 'Light sleep bag']); await shot('14-sleep', true);
+  await page.getByRole('button', { name: 'Bedroom: more' }).click({ clickCount: 5 }); await page.getByText('Chosen for a 25° bedroom').waitFor(); expect(await names()).not.toContain('Light sleep bag');
+  await page.getByRole('button', { name: 'Car' }).click(); expect(await names()).not.toContain('Rain suit');
+  await open({ feels: 29, high: 31, low: 17, uv: 11, rain: 0, wind: 8 }); await shot('15-hot', true); expect(await names()).toHaveLength(2); expect(await names()).toContain('Gingham sunhat');
+  await open({ feels: 4, high: 8, low: 1, uv: 1, rain: 90, wind: 45 }); await shot('16-cold-wet', true); expect(await names()).toEqual(expect.arrayContaining(['Rain suit', 'Wool beanie'])); expect(await names()).not.toContain('Gingham sunhat'); await fits();
+});
+it('swaps, saves, notes what was worn and undoes it', async () => {
+  await open({ feels: 16, high: 22, low: 11, uv: 9, rain: 0, wind: 22 }); await page.getByRole('button', { name: /^Idea 1 of/ }).click(); await page.getByRole('button', { name: /^Idea 2 of/ }).waitFor(); const before = await names();
+  await page.getByRole('button', { name: 'Swap item' }).click(); await shot('17-swap'); await page.locator('.sheet .pick-item').first().click(); const after = await names(); expect(after).not.toEqual(before);
+  await page.getByRole('button', { name: 'Wore this today' }).click(); await page.getByRole('button', { name: 'Worn today. Tap to undo' }).waitFor(); expect(await names()).toEqual(after);
+  await page.getByRole('button', { name: 'Save outfit' }).click(); await page.getByLabel('Name (optional)').fill('Park day'); await page.locator('.sheet').getByRole('button', { name: 'Save outfit' }).click(); await page.getByText('Outfit saved').waitFor();
+  await page.goto(`${SITE}#/outfits`); await page.getByRole('heading', { name: 'Park day' }).waitFor(); await page.getByText('Worn lately').waitFor(); await shot('18-outfits', true); await fits();
+  await page.goto(`${SITE}#/`); await page.getByText('Today’s outfit').waitFor();
+});
+it('changes the weather town, and copes when the weather is down', async () => {
+  await page.goto(`${SITE}#/place`); await page.getByLabel('Find a town or city').fill('Nelson'); await page.getByRole('button', { name: 'Search' }).click(); await page.getByRole('button', { name: /Nelson/ }).click(); await page.getByText(/^Feels like 16° in Nelson/).waitFor();
+  expect(sql(`select latitude || ',' || longitude from public.settings s join public.household_members m using (household_id) where user_id = '${id}'`)).toBe('-41.27,173.28');
+  sky = null; await page.goto('about:blank'); await page.goto(SITE); await page.getByText('Can’t get the weather').waitFor(); await page.getByRole('button', { name: 'Feels like outside: more' }).click(); expect((await names()).length).toBeGreaterThan(0); await shot('19-no-weather', true);
+});
 it('stores photos without location data, and only app files offline', async () => {
   const p = sql(`select path from public.item_photos p join public.household_members m using (household_id) where m.user_id = '${id}' limit 1`);
   const b = Buffer.from(await (await admin.storage.from('wardrobe').download(p)).data!.arrayBuffer());
@@ -86,4 +120,4 @@ it('logs out and leaves nothing behind', async () => {
   await page.getByLabel('Email').fill(email); await page.getByLabel('Password').fill(password); await page.getByRole('button', { name: 'Log in' }).click();
   await page.getByText('Enter your code').waitFor(); expect(await page.locator('.qr').count()).toBe(0);
 });
-it('shows no errors along the way', () => { expect(problems.filter((p) => !p.includes('status of 400'))).toEqual([]); });
+it('shows no errors along the way', () => { expect(problems.filter((p) => !p.includes('status of 400') && !p.includes('ERR_FAILED'))).toEqual([]); });

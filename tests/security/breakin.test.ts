@@ -2,9 +2,9 @@ import { randomUUID } from 'node:crypto';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { admin, anon, JPEG, KEY, person, sql, token, URL_, type Person } from './helpers';
 
-const TABLES = ['households', 'household_members', 'children', 'measurements', 'items', 'item_photos', 'item_events', 'ai_usage'];
+const TABLES = ['households', 'household_members', 'children', 'measurements', 'items', 'item_photos', 'item_events', 'ai_usage', 'settings', 'outfits', 'outfit_items', 'wear_log'];
 const BUCKET = 'wardrobe';
-let a: Person, b: Person, child: string, item: string, path: string;
+let a: Person, b: Person, child: string, item: string, path: string, outfit: string;
 
 const newItem = (p: Person, extra = {}) => ({ household_id: p.household, name: 'Sample bodysuit', type: 'bodysuit', ...extra });
 
@@ -18,6 +18,9 @@ beforeAll(async () => {
   const up = await a.full.storage.from(BUCKET).upload(path, JPEG, { contentType: 'image/jpeg' }); if (up.error) throw up.error;
   const ph = await a.full.from('item_photos').insert({ household_id: a.household, item_id: item, path }); if (ph.error) throw ph.error;
   await a.full.from('measurements').insert({ household_id: a.household, child_id: child, height_cm: 61 });
+  const o = await a.full.from('outfits').insert({ household_id: a.household, child_id: child, place: 'outdoors', saved: true }).select('id').single(); if (o.error) throw o.error; outfit = o.data.id;
+  for (const r of [await a.full.from('outfit_items').insert({ household_id: a.household, outfit_id: outfit, item_id: item }), await a.full.from('wear_log').insert({ household_id: a.household, outfit_id: outfit }),
+    await a.full.from('settings').insert({ household_id: a.household, place_name: 'Christchurch', latitude: -43.53, longitude: 172.63 })]) if (r.error) throw r.error;
 });
 
 describe('normal use works', () => {
@@ -90,6 +93,15 @@ describe('c. another household', () => {
   it('cannot attach their own rows to our child or item', async () => {
     expect((await b.full.from('items').insert(newItem(b, { child_id: child }))).error?.code).toBe('23503');
     expect((await b.full.from('item_photos').insert({ household_id: b.household, item_id: item, path: `${b.household}/${randomUUID()}.jpg` })).error?.code).toBe('23503');
+  });
+  it('cannot use our outfits, items or settings', async () => {
+    const mine = { household_id: b.household };
+    expect((await b.full.from('outfits').insert({ ...mine, child_id: child, place: 'sleep' })).error?.code).toBe('23503');
+    expect((await b.full.from('outfit_items').insert({ ...mine, outfit_id: outfit, item_id: item })).error?.code).toBe('23503');
+    expect((await b.full.from('wear_log').insert({ ...mine, outfit_id: outfit })).error?.code).toBe('23503');
+    expect((await b.full.from('settings').update({ place_name: 'X' }).eq('household_id', a.household).select()).data).toEqual([]);
+    expect((await b.full.from('outfits').update({ name: 'X' }).eq('id', outfit).select()).data).toEqual([]);
+    for (const t of ['settings', 'outfits', 'wear_log']) expect((await a.full.from(t).update({ household_id: b.household }).eq('household_id', a.household)).error?.code).toBe('42501');
   });
   it('cannot list, open, link to, replace or add to our photos', async () => {
     const s = b.full.storage.from(BUCKET);
@@ -242,7 +254,7 @@ describe('sessions', () => {
 
 describe('database checks', () => {
   it('refuse unknown values, long text and impossible numbers', async () => {
-    for (const bad of [{ status: 'burned' }, { nz_size: '99' }, { name: 'x'.repeat(81) }, { quantity: 0 }, { tog: 1, type: 'hat' }, { colours: ['<b>'] }, { description: 'x'.repeat(401) }])
+    for (const bad of [{ status: 'burned' }, { nz_size: '99' }, { name: 'x'.repeat(81) }, { quantity: 0 }, { tog: 1, type: 'hat' }, { colours: ['<b>'] }, { room_min: 18, type: 'hat' }, { room_min: 24, room_max: 18, type: 'sleep_bag' }, { description: 'x'.repeat(401) }])
       expect((await a.full.from('items').insert(newItem(a, bad))).error?.code, JSON.stringify(bad)).toBe('23514');
   });
 });

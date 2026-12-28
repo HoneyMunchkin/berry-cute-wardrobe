@@ -12,7 +12,7 @@ export default defineConfig(({ command, mode }) => {
   }
   const csp = [
     "default-src 'none'", "script-src 'self'", "style-src 'self'", "font-src 'self'", `img-src 'self' blob: data: ${url}`,
-    `connect-src 'self' ${url}`, "manifest-src 'self'", "worker-src 'self'", "base-uri 'none'", "form-action 'none'", "object-src 'none'",
+    `connect-src 'self' ${url} https://api.open-meteo.com https://geocoding-api.open-meteo.com`, "manifest-src 'self'", "worker-src 'self'", "base-uri 'none'", "form-action 'none'", "object-src 'none'",
   ].join('; ');
   return {
     base: './',

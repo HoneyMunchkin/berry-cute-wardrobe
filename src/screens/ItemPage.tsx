@@ -33,7 +33,7 @@ export function ItemPage({ item }: { item: Item }) {
 
   const past = O.isPast(item.status), pics = photos.get(item.id) ?? [];
   const facts: [string, string | null | undefined | false][] = [['Size on label', item.label_size], ['Type', O.TYPE[item.type]], ['Fit', item.fit && O.FIT[item.fit]], ['Warmth', item.warmth && O.WARMTH[item.warmth]],
-    ['TOG', item.tog !== null && String(item.tog)], ['Layer', item.layer && O.LAYER[item.layer]], ['Season', list(item.seasons, O.SEASON)], ['Colour', list(item.colours, O.COLOUR)], ['Pattern', item.pattern && O.PATTERN[item.pattern]],
+    ['TOG', item.tog !== null && String(item.tog)], ['Room', (item.room_min !== null || item.room_max !== null) && `${item.room_min ?? 'up'} to ${item.room_max ?? 'any'}°C`], ['Layer', item.layer && O.LAYER[item.layer]], ['Season', list(item.seasons, O.SEASON)], ['Colour', list(item.colours, O.COLOUR)], ['Pattern', item.pattern && O.PATTERN[item.pattern]],
     ['Fabric', item.fabric], ['Occasion', list(item.occasions, O.OCCASION)], ['Condition', item.condition && O.CONDITION[item.condition]], ['Brand', item.brand], ['Kept in', item.storage_location],
     ['Where from', [item.source && O.SOURCE[item.source], item.giver].filter(Boolean).join(', ')], ['Cost', item.cost !== null && `$${Number(item.cost).toFixed(2)}`], ['How many', item.quantity > 1 && String(item.quantity)],
     ['For', children.length > 1 && (children.find((c) => c.id === item.child_id)?.nickname ?? 'Anyone')], ['Keepsake', item.keepsake && 'Yes']];
