@@ -96,9 +96,12 @@ export function suggest(q: Ask): Answer {
     const bright = new Set(xs.flatMap((i) => i.colours.filter((c) => !NEUTRAL.includes(c)))), prints = xs.filter((i) => i.pattern && i.pattern !== 'plain').length;
     return (bright.size <= 1 ? 2 : bright.size === 2 ? 1 : -bright.size) - Math.max(0, prints - 1) * 2;
   };
+  // Pieces of one set are kept together when they suit the conditions, but never ahead of the rules above.
+  const together = (xs: Item[]) => xs.filter((i, k) => i.set_id && xs.some((j, m) => m < k && j.set_id === i.set_id)).length * 3;
+  const mates = (xs: Item[], s: Item[]) => xs.filter((i) => i.set_id && !i.has_cords && !isSynthetic(i) && s.some((j) => j.set_id === i.set_id));
   const wantLegs = (s: Item[]) => !s.some((i) => LEGS_IN.includes(i.type)) && !hot && !(s.some((i) => i.type === 'dress') && feels >= 20) && !(sleep && feels >= 24);
-  const ranked = sets.flatMap((s) => (wantLegs(s) && legs.length ? legs.slice(0, 5).map((l) => [...s, l]) : [s]))
-    .map((s) => ({ s, v: s.reduce((t, i) => t + (value.get(i.id) ?? 0), 0) + looks(s) + (s.some((i) => LEGS_IN.includes(i.type)) || legs.length || !wantLegs(s) ? 0 : -6) + (wet && size > 1 && s.some((i) => i.type === 'outerwear') ? 8 : 0) + (size === under && !wet && s.some(isOuter) && !chilly ? -3 : 0) }))
+  const ranked = sets.flatMap((s) => (wantLegs(s) && legs.length ? [...new Set([...mates(legs, s), ...legs.slice(0, 5)])].map((l) => [...s, l]) : [s]))
+    .map((s) => ({ s, v: s.reduce((t, i) => t + (value.get(i.id) ?? 0), 0) + looks(s) + together(s) + (s.some((i) => LEGS_IN.includes(i.type)) || legs.length || !wantLegs(s) ? 0 : -6) + (wet && size > 1 && s.some((i) => i.type === 'outerwear') ? 8 : 0) + (size === under && !wet && s.some(isOuter) && !chilly ? -3 : 0) }))
     .sort((x, y) => y.v - x.v || x.s.map((i) => i.id).join().localeCompare(y.s.map((i) => i.id).join()));
   // Three ideas that differ as much as the drawer allows.
   const picked: Item[][] = [];
@@ -107,8 +110,8 @@ export function suggest(q: Ask): Answer {
     picked.push(next); ranked.splice(ranked.findIndex((r) => r.s === next), 1);
   }
 
-  const extras = (k: number): Piece[] => {
-    const at = (slot: Slot, xs: Item[]): Piece[] => xs.length ? [{ slot, item: xs[k % xs.length] }] : [];
+  const extras = (k: number, s: Item[]): Piece[] => {
+    const at = (slot: Slot, xs: Item[]): Piece[] => xs.length ? [{ slot, item: mates(xs, s)[0] ?? xs[k % xs.length] }] : [];
     if (sleep) return at('bag', bags);
     return [...(sunny || (out && chilly) ? at('head', hats) : []), ...(feels < 20 ? at('feet', socks) : []), ...(out && (q.months ?? 0) >= 10 ? at('feet', shoes) : []), ...(out && feels < 8 ? at('hands', mitts) : [])];
   };
@@ -124,7 +127,7 @@ export function suggest(q: Ask): Answer {
     return m;
   };
   const ideas = (picked.length ? picked : [[]]).map((s, k): Idea => {
-    const pieces = [...s.map((item) => ({ slot: slotOf(item), item })), ...extras(k)];
+    const pieces = [...s.map((item) => ({ slot: slotOf(item), item })), ...extras(k, s)];
     return { key: pieces.map((p) => p.item.id).join('.') || 'none', pieces, missing: gaps(s) };
   });
 

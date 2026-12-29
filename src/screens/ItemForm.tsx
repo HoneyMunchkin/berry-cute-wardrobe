@@ -1,60 +1,47 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import * as O from '../lib/options';
 import { lookalikes } from '../lib/planning';
-import { preparePhoto, toBase64, uploadPhoto, type NewPhoto } from '../lib/photos';
+import { toBase64, uploadPhoto } from '../lib/photos';
 import { useStore } from '../lib/store';
 import { db } from '../lib/supabase';
 import type { Item, ItemFields } from '../lib/types';
-import { Check, Chips, Field, go, Icon, Photo, Select, Top } from '../ui';
+import { Check, Chips, Field, go, Select, Top } from '../ui';
+import { AI_LIMIT, AI_OFF, PhotoPicker, usePhotos } from './PhotoPicker';
 
 const BLANK: ItemFields = { child_id: null, name: '', description: null, nz_size: null, label_size: null, type: '', layer: null, warmth: null, tog: null, room_min: null, room_max: null, seasons: [], colours: [],
-  pattern: null, fabric: null, occasions: [], fit: 'fits_now', condition: 'good', source: null, giver: null, cost: null, storage_location: null, brand: null, quantity: 1,
+  pattern: null, fabric: null, occasions: [], fit: 'fits_now', condition: 'good', source: null, giver: null, cost: null, storage_location: null, brand: null, quantity: 1, set_id: null,
   favourite: false, keepsake: false, has_cords: false, is_bulky: false };
 const FIELDS = Object.keys(BLANK) as (keyof ItemFields)[];
-const MAX_PHOTOS = 3;
 // The underscore keeps the order: plain keys like '0' and '1' would jump ahead of '0000'.
-const SIZE_OPTIONS = Object.fromEntries(O.SIZES.map((s) => [`_${s}`, s]));
+export const SIZE_OPTIONS = Object.fromEntries(O.SIZES.map((s) => [`_${s}`, s]));
 
-export function ItemForm({ item }: { item?: Item }) {
-  const { household, child, children, items, photos: saved, reload, say } = useStore();
-  const [v, setV] = useState<ItemFields>(() => item ? Object.fromEntries(FIELDS.map((k) => [k, item[k]])) as ItemFields : { ...BLANK, child_id: child?.id ?? null });
-  const [fresh, setFresh] = useState<NewPhoto[]>([]), [ai, setAi] = useState<'idle' | 'busy' | 'done' | string>('idle');
-  const [error, setError] = useState(''), [busy, setBusy] = useState(false), [reading, setReading] = useState(false);
-  const id = useRef(item?.id ?? crypto.randomUUID()), created = useRef(!!item), live = useRef(fresh);
-  live.current = fresh;
-  useEffect(() => () => live.current.forEach((p) => URL.revokeObjectURL(p.preview)), []);
-  const kept = item ? saved.get(item.id) ?? [] : [];
+export function ItemForm({ item, set: into, switcher }: { item?: Item; set?: string | null; switcher?: ReactNode }) {
+  const { household, child, children, items, photos: saved, sets, reload, say } = useStore();
+  // A new piece for a set starts with what its other pieces have in common.
+  const mate = into ? items.find((i) => i.set_id === into) : undefined;
+  const shared = into && sets.some((s) => s.id === into) ? { set_id: into, ...(mate && { child_id: mate.child_id, nz_size: mate.nz_size, label_size: mate.label_size, brand: mate.brand, colours: mate.colours, pattern: mate.pattern, seasons: mate.seasons, source: mate.source, giver: mate.giver }) } : {};
+  const [v, setV] = useState<ItemFields>(() => item ? Object.fromEntries(FIELDS.map((k) => [k, item[k]])) as ItemFields : { ...BLANK, child_id: child?.id ?? null, ...shared });
+  const [ai, setAi] = useState<'idle' | 'busy' | 'done' | string>('idle');
+  const [error, setError] = useState(''), [busy, setBusy] = useState(false);
+  const id = useRef(item?.id ?? crypto.randomUUID()), created = useRef(!!item);
+  const kept = item ? saved.get(item.id) ?? [] : [], pics = usePhotos(kept.length, setError), { fresh, reading } = pics;
   const set = <K extends keyof ItemFields>(k: K) => (x: ItemFields[K]) => setV((o) => ({ ...o, [k]: x }));
   const text = (k: 'description' | 'label_size' | 'fabric' | 'giver' | 'storage_location' | 'brand', max: number) => ({ value: v[k] ?? '', maxLength: max, onChange: (e: { target: { value: string } }) => set(k)(e.target.value) });
   const number = (k: 'tog' | 'cost' | 'room_min' | 'room_max') => ({ type: 'number', inputMode: 'decimal' as const, min: 0, value: v[k] ?? '', onChange: (e: { target: { value: string } }) => set(k)(e.target.value === '' ? null : Number(e.target.value)) });
-
-  const choose = async (files: FileList | null) => {
-    if (!files?.length) return;
-    const room = MAX_PHOTOS - kept.length - fresh.length, picked = [...files];
-    setReading(true); setError('');
-    const ready = await Promise.allSettled(picked.slice(0, room).map(preparePhoto));
-    setFresh((o) => [...o, ...ready.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []))]);
-    setReading(false);
-    if (ready.some((r) => r.status === 'rejected')) setError('A photo couldn’t be read. Use a JPEG, PNG or WebP photo.');
-    else if (picked.length > room) setError(`Up to ${MAX_PHOTOS} photos per item. The extra ones were left out.`);
-  };
 
   const draft = async () => {
     setAi('busy');
     try {
       const images = await Promise.all(fresh.map((p) => toBase64(p.ai)));
       const { data, error } = await db.functions.invoke('describe-item', { body: { images } });
-      if (error) {
-        const status = (error as { context?: Response }).context?.status;
-        return setAi(status === 429 ? 'You’ve used today’s or this minute’s AI drafts. Fill it in below, or try later.' : 'The AI draft isn’t available right now. Fill in the details below instead.');
-      }
+      if (error) return setAi((error as { context?: Response }).context?.status === 429 ? AI_LIMIT : AI_OFF);
       const d = data.draft;
       // Only fills blanks, so nothing typed is lost. An unreadable label leaves size, fabric and brand empty.
       setV((o) => ({ ...o, name: o.name || d.name, description: o.description || d.description || null, type: o.type || d.type || '', layer: o.layer ?? d.layer, warmth: o.warmth ?? d.warmth,
         seasons: o.seasons.length ? o.seasons : d.seasons, colours: o.colours.length ? o.colours : d.colours, pattern: o.pattern ?? d.pattern, label_size: o.label_size || d.label_size,
         nz_size: o.nz_size ?? d.nz_size, fabric: o.fabric || d.fabric, brand: o.brand || d.brand, has_cords: o.has_cords || d.has_cords, is_bulky: o.is_bulky || d.is_bulky }));
       setAi('done');
-    } catch { setAi('The AI draft isn’t available right now. Fill in the details below instead.'); }
+    } catch { setAi(AI_OFF); }
   };
 
   const save = async (e: FormEvent) => {
@@ -82,16 +69,10 @@ export function ItemForm({ item }: { item?: Item }) {
     say({ text: 'Photo removed', undo: async () => { await db.from('item_photos').update({ hidden_at: null }).eq('id', photo); await reload(); say(null); } });
   };
 
-  const twins = v.type && v.name.trim() ? lookalikes(items, { ...v, name: v.name }, item?.id) : [];
-  const left = MAX_PHOTOS - kept.length - fresh.length;
-  return <><Top title={item ? 'Edit item' : 'Add an item'} /><main><form onSubmit={save} className="form">
-    <section aria-label="Photos"><div className="shots">
-      {kept.map((p) => <div key={p.id}><Photo path={p.path} alt="Item photo" /><button type="button" className="round x" aria-label="Remove photo" onClick={() => hide(p.id)}><Icon name="close" size={18} /></button></div>)}
-      {fresh.map((p) => <div key={p.key}><span className="photo"><img src={p.preview} alt="New photo" /></span><button type="button" className="round x" aria-label="Remove photo" onClick={() => { URL.revokeObjectURL(p.preview); setFresh(fresh.filter((x) => x !== p)); }}><Icon name="close" size={18} /></button></div>)}
-      {left > 0 && <label className="photo pick"><Icon name="camera" size={32} />{reading ? 'Reading…' : kept.length + fresh.length ? 'Add another' : 'Add photos'}
-        <input type="file" accept="image/jpeg,image/png,image/webp" multiple disabled={reading} onChange={(e) => { void choose(e.target.files); e.target.value = ''; }} /></label>}
-    </div>
-      <p className="hint">Up to {MAX_PHOTOS} photos of one item. Include the label if you can. Keep your child out of the shot.</p>
+  const twins = v.type && v.name.trim() ? lookalikes(items.filter((i) => !v.set_id || i.set_id !== v.set_id), { ...v, name: v.name }, item?.id) : [];
+  return <><Top title={item ? 'Edit item' : 'Add an item'} /><main>{switcher}{!item && v.set_id && <p>For <b>{sets.find((s) => s.id === v.set_id)?.name}</b>. Shared details are filled in.</p>}<form onSubmit={save} className="form">
+    <section aria-label="Photos"><PhotoPicker pics={pics} kept={kept} onHide={hide} />
+      <p className="hint">Up to 3 photos of one item. Include the label if you can. Keep your child out of the shot.</p>
       {fresh.length > 0 && <div className="ai"><button type="button" className="outline" disabled={ai === 'busy'} onClick={draft}>{ai === 'busy' ? 'Looking at the photo…' : 'Fill in details from the photo'}</button>
         <p role="status">{ai === 'done' ? `Drafted by AI. Check every detail before saving.${v.nz_size ? '' : ' The size couldn’t be read, so please add it.'}` : ai === 'idle' || ai === 'busy' ? 'This sends the photo to Google’s AI. You can also type the details yourself.' : ai}</p></div>}
     </section>

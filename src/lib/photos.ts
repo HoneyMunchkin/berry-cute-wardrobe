@@ -54,3 +54,11 @@ export function photoUrl(path: string, fresh = false): Promise<string> {
   links.set(path, { url, at: Date.now() });
   return url;
 }
+
+/** Saves a second copy of a photo under a new name. */
+export async function copyPhoto(from: string, household: string): Promise<string> {
+  const { data, error } = await db.storage.from(BUCKET).download(from); if (error) throw error;
+  const ext = from.split('.').pop()!, type = `image/${ext === 'jpg' ? 'jpeg' : ext}`, path = `${household}/${crypto.randomUUID()}.${ext}`;
+  const up = await db.storage.from(BUCKET).upload(path, new Blob([data], { type }), { contentType: type, cacheControl: '300' }); if (up.error) throw up.error;
+  return path;
+}

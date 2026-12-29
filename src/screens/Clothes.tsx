@@ -10,7 +10,7 @@ const memory = new Map<string, Filters>();
 export const places = new Map<string, number>();
 
 export function Clothes({ past, query }: { past?: boolean; query: URLSearchParams }) {
-  const { items, child, photos, putItem, say } = useStore();
+  const { items, child, sets, putItem, say } = useStore();
   const here = location.hash;
   const [f, setF] = useState<Filters>(() => {
     const before = memory.get(here);
@@ -52,8 +52,8 @@ export function Clothes({ past, query }: { past?: boolean; query: URLSearchParam
         {!past && <button className="primary" onClick={() => go('/add')}>Add an item</button>}</section>}
       {pool.length > 0 && shown.length === 0 && <section className="card empty"><h2>Nothing matches</h2><p>Try fewer filters or a different word.</p></section>}
       <ul className="grid">{shown.map((i) => <li key={i.id}>
-        <a href={`#/item/${i.id}`}><Photo path={photos.get(i.id)?.[0]?.path} alt="" /><span className="name">{i.name}</span>
-          <span className="sub">{i.nz_size ? `Size ${i.nz_size}` : 'No size yet'}{i.quantity > 1 && `, ${i.quantity} of them`}</span></a>
+        <a href={`#/item/${i.id}`}><Photo path={i.photo} alt="" /><span className="name">{i.name}</span>
+          <span className="sub">{i.nz_size ? `Size ${i.nz_size}` : 'No size yet'}{i.quantity > 1 && `, ${i.quantity} of them`}</span>{i.set_id && <span className="sub">{sets.find((s) => s.id === i.set_id)?.name}</span>}</a>
         {i.favourite && <span className="fav" role="img" aria-label="Favourite"><Icon name="heart" size={18} fill /></span>}
         {past ? <button className="outline" onClick={() => move(i, 'in_use')}>Bring back</button>
           : i.status === 'in_wash' ? <button className="outline" onClick={() => move(i, 'in_use')}>Mark clean</button> : i.status !== 'in_use' && <span className="pill">{O.STATUS[i.status]}</span>}

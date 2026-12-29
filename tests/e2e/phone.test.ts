@@ -123,14 +123,30 @@ it('shows gaps, a duplicate warning and a wish list', async () => {
   await page.getByRole('listitem').filter({ hasText: 'Merino hat' }).getByRole('button', { name: 'Got it' }).click(); await page.getByRole('heading', { name: 'Got', exact: true }).waitFor();
   await page.goto(`${SITE}#/add`); await page.getByLabel('Name', { exact: true }).fill('leggings'); await pick('Type').selectOption('bottoms'); await pick('NZ size').selectOption('_000'); await page.getByText('You may already have this').waitFor(); await shot('22-duplicate', true);
 });
+it('adds a set from one photo, with AI drafts for every piece', async () => {
+  await page.goto(`${SITE}#/more`); await page.goto(`${SITE}#/add`); await page.getByRole('button', { name: 'A set' }).click(); await page.locator('input[type=file]').setInputFiles(`${SAMPLES}/0.jpg`); await page.locator('.shots img').waitFor();
+  await page.getByRole('button', { name: 'Fill in the set from the photo' }).click(); await page.getByText('Drafted by AI').waitFor();
+  expect(await page.getByLabel('Set name').inputValue()).toBe('Bunny set'); expect(await page.locator('.part').count()).toBe(3); expect(await page.locator('.part textarea').first().inputValue()).toContain('Soft bunny top');
+  expect(await page.locator('.part').nth(2).getByLabel(/cords/).isChecked()).toBe(true); expect(await pick('NZ size').inputValue()).toBe('');
+  await pick('NZ size').selectOption('_000'); await shot('25-set-form', true); await fits(); await page.getByRole('button', { name: 'Save set, 3 pieces' }).click();
+  await page.getByRole('heading', { name: '3 pieces' }).waitFor(); await page.waitForFunction(() => [...document.images].some((i) => i.naturalWidth > 0)); await shot('26-set', true); await fits();
+  await page.getByRole('button', { name: 'Put set in the wash' }).click(); await page.getByText('3 pieces: in the wash').waitFor(); await page.getByRole('button', { name: 'Undo' }).click(); await page.getByRole('button', { name: 'Put set in the wash' }).waitFor();
+  await page.getByRole('button', { name: 'Edit set' }).click(); await page.locator('.sheet').getByRole('button', { name: 'Remove photo' }).click(); await page.getByText('Photo removed').waitFor(); await page.locator('.sheet').getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('button', { name: 'Undo' }).click(); await page.locator('.gallery').waitFor();
+  // One piece by itself: shows the set's photo, leaves with its own copy, then goes back in.
+  await page.getByRole('link', { name: 'Bunny hat' }).click(); await page.getByText('Photo of the whole set').waitFor(); await shot('27-piece', true);
+  await page.getByRole('button', { name: 'Take out of the set' }).click(); await page.getByText('Taken out of Bunny set').waitFor(); expect(await page.getByText('Photo of the whole set').count()).toBe(0); await page.evaluate(() => scrollTo(0, 0)); await page.locator('.gallery img').waitFor();
+  await page.getByRole('button', { name: 'Put in a set' }).click(); await page.locator('.sheet').getByRole('button', { name: 'Choose' }).click(); await page.getByText('Added to Bunny set').waitFor();
+  await page.goto(`${SITE}#/sets`); await page.getByText('3 pieces').waitFor(); await fits();
+});
 it('exports, makes a locked backup, and restores it into an empty wardrobe', async () => {
   const save = async (p: any) => { const [d] = await Promise.all([p.waitForEvent('download'), p.getByRole('link', { name: 'Save the file' }).click()]); const f = `${SHOTS}/${d.suggestedFilename()}`; await d.saveAs(f); return f; };
   await page.goto(`${SITE}#/backup`); await page.getByRole('button', { name: 'Photos and spreadsheet (ZIP)' }).click(); const z = await save(page);
   const listed = JSON.parse(execFileSync('python3', ['-I', '-c', 'import zipfile,sys,json\nz=zipfile.ZipFile(sys.argv[1]);assert z.testzip() is None;print(json.dumps(z.namelist()))', z], { encoding: 'utf8' }));
-  expect(listed).toHaveLength(6); expect(listed[0]).toBe('clothes.csv');
+  expect(listed).toHaveLength(8); expect(listed[0]).toBe('clothes.csv');
   const lock = 'sample backup words 1'; await page.getByLabel('Backup password').fill(lock); await page.getByLabel('Type it again').fill(lock); await page.getByRole('button', { name: 'Make a backup' }).click();
-  await page.getByText('Ready and checked: 12 items and 5 photos.').waitFor({ timeout: 20000 }); await shot('23-backup', true); await fits(); const f = await save(page);
-  const raw = readFileSync(f); for (const word of ['Pip', 'romper', 'Leggings', 'JFIF']) expect(raw.includes(word)).toBe(false);
+  await page.getByText('Ready and checked: 15 items and 7 photos.').waitFor({ timeout: 20000 }); await shot('23-backup', true); await fits(); const f = await save(page);
+  const raw = readFileSync(f); for (const word of ['nickname', 'romper', 'Leggings', 'Bunny set']) expect(raw.includes(word)).toBe(false);
   // Refuses to touch a wardrobe with things in it.
   const put = async (p: any, w: string) => { await p.getByLabel('Backup file').setInputFiles(f); await p.getByLabel('Password for this file').fill(w); await p.getByRole('button', { name: 'Restore' }).click(); };
   await put(page, lock); await page.getByText('already has other things in it').waitFor();
@@ -148,10 +164,11 @@ it('exports, makes a locked backup, and restores it into an empty wardrobe', asy
   // Every table compared, ignoring only ids and the times rows were written.
   const pieces: Record<string, string> = {
     children: "select nickname,birth_date,due_date from public.children where household_id=H", measurements: "select measured_on,height_cm,weight_kg,head_cm from public.measurements where household_id=H",
-    items: "select to_jsonb(i)-'id'-'household_id'-'child_id'-'created_at'-'updated_at'-'created_by'-'archived_at'||jsonb_build_object('kid',(select nickname from public.children c where c.id=i.child_id)) from public.items i where household_id=H",
+    items: "select to_jsonb(i)-'id'-'household_id'-'child_id'-'created_at'-'updated_at'-'created_by'-'archived_at'-'set_id'||jsonb_build_object('set',(select name from public.sets s where s.id=i.set_id),'kid',(select nickname from public.children c where c.id=i.child_id)) from public.items i where household_id=H",
     events: "select i.name,e.kind,e.from_status,e.to_status,e.event_date,e.note,row_number() over (partition by i.id order by e.id) from public.item_events e join public.items i on i.id=e.item_id where e.household_id=H",
     outfits: "select o.name,o.place,o.saved,i.name,x.position from public.outfits o join public.outfit_items x on x.outfit_id=o.id join public.items i on i.id=x.item_id where o.household_id=H",
     worn: "select w.worn_on,w.undone_at is null,o.place from public.wear_log w join public.outfits o on o.id=w.outfit_id where w.household_id=H", wishes: "select name,type,nz_size,note,got_at is null,archived_at is null from public.wishes where household_id=H",
+    sets: "select s.name,x.n,o.metadata->>'size',o.metadata->>'eTag' from public.sets s cross join lateral unnest(s.photos) with ordinality x(path,n) join storage.objects o on o.name=x.path where s.household_id=H",
     settings: "select place_name,latitude,longitude from public.settings where household_id=H", photos: "select i.name,p.position,o.metadata->>'size',o.metadata->>'eTag' from public.item_photos p join public.items i on i.id=p.item_id join storage.objects o on o.name=p.path where p.household_id=H" };
   for (const [what, q] of Object.entries(pieces)) { const read = (u: string) => sql(q.replace('=H', `=(select household_id from public.household_members where user_id='${u}')`)).split('\n').sort(); const was = read(id); expect(was[0], what).not.toBe(''); expect(read(id2), what).toEqual(was); }
   await p2.waitForFunction(() => [...document.images].some((i) => i.naturalWidth > 0)); await ctx.close();

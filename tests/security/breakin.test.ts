@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { admin, anon, JPEG, KEY, person, sql, token, URL_, type Person } from './helpers';
 
-const TABLES = ['households', 'household_members', 'children', 'measurements', 'items', 'item_photos', 'item_events', 'ai_usage', 'settings', 'outfits', 'outfit_items', 'wear_log', 'wishes'];
+const TABLES = ['households', 'household_members', 'children', 'measurements', 'items', 'item_photos', 'item_events', 'ai_usage', 'settings', 'outfits', 'outfit_items', 'wear_log', 'wishes', 'sets'];
 const BUCKET = 'wardrobe';
 let a: Person, b: Person, child: string, item: string, path: string, outfit: string;
 
@@ -20,7 +20,7 @@ beforeAll(async () => {
   await a.full.from('measurements').insert({ household_id: a.household, child_id: child, height_cm: 61 });
   const o = await a.full.from('outfits').insert({ household_id: a.household, child_id: child, place: 'outdoors', saved: true }).select('id').single(); if (o.error) throw o.error; outfit = o.data.id;
   for (const r of [await a.full.from('outfit_items').insert({ household_id: a.household, outfit_id: outfit, item_id: item }), await a.full.from('wear_log').insert({ household_id: a.household, outfit_id: outfit }),
-    await a.full.from('settings').insert({ household_id: a.household, place_name: 'Christchurch', latitude: -43.53, longitude: 172.63 }), await a.full.from('wishes').insert({ household_id: a.household, name: 'Hat' })]) if (r.error) throw r.error;
+    await a.full.from('settings').insert({ household_id: a.household, place_name: 'Christchurch', latitude: -43.53, longitude: 172.63 }), await a.full.from('wishes').insert({ household_id: a.household, name: 'Hat' }), await a.full.from('sets').insert({ household_id: a.household, name: 'Bunny' })]) if (r.error) throw r.error;
 });
 
 describe('normal use works', () => {
@@ -100,9 +100,14 @@ describe('c. another household', () => {
     expect((await b.full.from('outfit_items').insert({ ...mine, outfit_id: outfit, item_id: item })).error?.code).toBe('23503');
     expect((await b.full.from('wear_log').insert({ ...mine, outfit_id: outfit })).error?.code).toBe('23503');
     expect((await b.full.from('wishes').insert({ ...mine, child_id: child, name: 'X' })).error?.code).toBe('23503');
+    const ours = (await a.full.from('sets').select('id')).data![0].id, own = await b.full.from('items').insert({ ...mine, name: 'X', type: 'hat' }).select('id').single();
+    expect((await b.full.from('sets').select()).data).toEqual([]);
+    expect((await b.full.from('items').update({ set_id: ours }).eq('id', own.data!.id)).error?.code).toBe('23503');
+    expect((await b.full.from('sets').update({ name: 'X' }).eq('id', ours).select()).data).toEqual([]);
+    for (const photos of [[path], ['x.jpg'], [`${b.household}/../${path}`], Array(4).fill(`${b.household}/11111111-1111-8111-a111-111111111111.jpg`)]) expect((await b.full.from('sets').insert({ ...mine, name: 'X', photos })).error?.code).toBe('23514');
     expect((await b.full.from('settings').update({ place_name: 'X' }).eq('household_id', a.household).select()).data).toEqual([]);
     expect((await b.full.from('outfits').update({ name: 'X' }).eq('id', outfit).select()).data).toEqual([]);
-    for (const t of ['settings', 'outfits', 'wear_log', 'wishes']) expect((await a.full.from(t).update({ household_id: b.household }).eq('household_id', a.household)).error?.code).toBe('42501');
+    for (const t of ['settings', 'outfits', 'wear_log', 'wishes', 'sets']) expect((await a.full.from(t).update({ household_id: b.household }).eq('household_id', a.household)).error?.code).toBe('42501');
   });
   it('cannot list, open, link to, replace or add to our photos', async () => {
     const s = b.full.storage.from(BUCKET);
@@ -224,6 +229,15 @@ describe('g. the photo description function', () => {
     expect(draft.description).toBe('Soft romper. See');
     expect(draft).toMatchObject({ type: null, label_size: null, nz_size: null, fabric: null, brand: null, colours: ['pink'] });
     expect(Object.keys(draft)).not.toContain('status');
+  });
+  it('drafts a set piece by piece, with the same limits on what the AI can say', async () => {
+    const send = (body: object) => fetch(`${URL_}/functions/v1/describe-item`, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: KEY, Authorization: `Bearer ${tokenNow}` }, body: JSON.stringify(body) });
+    const tokenNow = await token((await person('family-set')).full), images = [JPEG.toString('base64')];
+    const r = await send({ images, set: true }); expect(r.status).toBe(200); const { draft } = await r.json();
+    expect(draft).toMatchObject({ name: 'Bunny set', nz_size: null, fabric: null, brand: null });
+    expect(draft.pieces.map((p: any) => [p.name, p.type, p.has_cords])).toEqual([['Bunny top', 'top', false], ['Bunny leggings', 'bottoms', false], ['Bunny hat', 'hat', true]]);
+    expect(draft.pieces[1].description).toBe('Soft bunny leggings. bBold/b'); for (const p of draft.pieces) expect(Object.keys(p)).not.toEqual(expect.arrayContaining(['status'])); expect(JSON.stringify(draft)).not.toContain('set_id');
+    for (const bad of [{ images, set: 'yes' }, { images, set: true, extra: 1 }, { set: true }]) expect((await send(bad)).status).toBe(400);
   });
   it('refuses a login with no household', async () => {
     const c = await person('family-c');

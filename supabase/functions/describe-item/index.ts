@@ -1,4 +1,4 @@
-import { cleanDraft, COLOURS, LAYERS, MAX_BODY_BYTES, PATTERNS, readImages, SEASONS, TYPES, WARMTHS } from './validate.ts';
+import { cleanDraft, cleanSet, COLOURS, LAYERS, MAX_BODY_BYTES, MAX_PIECES, PATTERNS, readImages, SEASONS, TYPES, WARMTHS } from './validate.ts';
 
 // Drafts a name, description and tags from clothing photos.
 // Nothing here logs photos, child details, tokens or model output.
@@ -28,6 +28,22 @@ const SCHEMA = {
     has_cords: { type: 'boolean' }, is_bulky: { type: 'boolean' },
   },
   required: ['name', 'description', 'type', 'label_readable', 'label_size', 'fabric', 'brand', 'has_cords', 'is_bulky'],
+};
+
+const SET_INSTRUCTIONS = `${INSTRUCTIONS}
+These photos show one matching set of clothes. Fill in name, colours, pattern, seasons and label details for the whole set.
+pieces: list each separate garment or accessory you can clearly see, once each, even if it appears in more than one photo.
+Give every piece its own name and description. Never list packaging, hangers, labels or anything you cannot see.`;
+const p = SCHEMA.properties;
+const SET_SCHEMA = {
+  type: 'object',
+  properties: {
+    name: str, seasons: p.seasons, colours: p.colours, pattern: p.pattern, label_readable: p.label_readable, label_size: str, fabric: str, brand: str,
+    pieces: { type: 'array', maxItems: MAX_PIECES, items: { type: 'object',
+      properties: { name: str, description: str, type: p.type, layer: p.layer, warmth: p.warmth, has_cords: p.has_cords, is_bulky: p.is_bulky },
+      required: ['name', 'description', 'type', 'has_cords', 'is_bulky'] } },
+  },
+  required: ['name', 'label_readable', 'label_size', 'fabric', 'brand', 'pieces'],
 };
 
 Deno.serve(async (req) => {
@@ -73,6 +89,7 @@ Deno.serve(async (req) => {
     try { body = JSON.parse(text); } catch { return reply(400, { error: 'bad_input' }); }
     const images = readImages(body);
     if (!images) return reply(400, { error: 'bad_input' });
+    const set = (body as { set?: true }).set === true;
 
     const counted = await fetch(`${base}/rest/v1/ai_usage`, {
       method: 'POST', headers: { ...as, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
@@ -90,18 +107,18 @@ Deno.serve(async (req) => {
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
       signal: AbortSignal.timeout(25_000),
       body: JSON.stringify({
-        systemInstruction: { parts: [{ text: INSTRUCTIONS }] },
+        systemInstruction: { parts: [{ text: set ? SET_INSTRUCTIONS : INSTRUCTIONS }] },
         contents: [{ role: 'user', parts: [
           ...images.map((i) => ({ inlineData: { mimeType: i.mime, data: i.data } })),
-          { text: 'Catalogue this one item.' },
+          { text: set ? 'Catalogue this one set, piece by piece.' : 'Catalogue this one item.' },
         ] }],
-        generationConfig: { responseMimeType: 'application/json', responseJsonSchema: SCHEMA, maxOutputTokens: 2048 },
+        generationConfig: { responseMimeType: 'application/json', responseJsonSchema: set ? SET_SCHEMA : SCHEMA, maxOutputTokens: set ? 4096 : 2048 },
       }),
     });
     if (!res.ok) return reply(503, { error: 'ai_unavailable' });
     const out = await res.json();
     const parts: { text?: string; thought?: boolean }[] = out?.candidates?.[0]?.content?.parts ?? [];
-    const draft = cleanDraft(JSON.parse(parts.filter((p) => !p.thought).map((p) => p.text ?? '').join('')));
+    const draft = (set ? cleanSet : cleanDraft)(JSON.parse(parts.filter((p) => !p.thought).map((p) => p.text ?? '').join('')));
     return draft ? reply(200, { draft }) : reply(503, { error: 'ai_unavailable' });
   } catch {
     return reply(503, { error: 'ai_unavailable' });

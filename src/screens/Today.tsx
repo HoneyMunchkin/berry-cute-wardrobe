@@ -17,7 +17,7 @@ function Stepper({ label, value, unit, min, max, onChange }: { label: string; va
 }
 
 export function Today() {
-  const { child, items, household, settings, wears, outfitItems, reload, say } = useStore();
+  const { child, items, household, settings, wears, outfitItems, sets, reload, say } = useStore();
   const place = settings ?? CHRISTCHURCH;
   const [weather, setWeather] = useState<Weather | null>(null), [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading'), [again, setAgain] = useState(0);
   const [where, setWhere] = useState<Where>('outdoors');
@@ -50,6 +50,7 @@ export function Today() {
   const sameWear = wears.find((w) => !w.undone_at && w.worn_on === today() && pieces.length > 0 && w.child_id === child.id
     && w.place === where && w.items.length === pieces.length && pieces.every((p) => w.items.includes(p.item.id)));
 
+  const matched = sets.find((s) => pieces.filter((p) => p.item.set_id === s.id).length > 1);
   const store = async (saved: boolean, label: string | null) => {
     const id = crypto.randomUUID();
     const o = await db.from('outfits').insert({ id, household_id: household, child_id: child.id, place: where, saved, name: label }); if (o.error) throw o.error;
@@ -80,7 +81,7 @@ export function Today() {
     <div className="card fit">
       {pieces.length > 0 && <div className="pieces">{pieces.map((p, k) => <button key={p.item.id} onClick={() => setSwap(k)} aria-label={`${p.item.name}. Swap or open`}><Photo path={p.item.photo} alt="" /><b>{p.item.name}</b><span>{SLOT[p.slot]}{p.item.tog !== null && `, ${p.item.tog} TOG`}</span></button>)}</div>}
       {idea.missing.length > 0 && <div className="note"><b>{pieces.length ? 'Still needed' : 'Nothing here suits yet'}</b><ul>{idea.missing.map((m) => <li key={m}>{m}</li>)}</ul><p>Only clean clothes marked as fitting now are used.</p></div>}
-      <p>{answer.why}</p>
+      <p>{answer.why}{matched && ` Keeps ${matched.name} together.`}</p>
       <p className="hint">General guidance. <a href={SOURCES[answer.source].url} target="_blank" rel="noreferrer">{SOURCES[answer.source].label}</a></p>
     </div>
     {warnings(pieces).map((t) => <p className="note" key={t.text}>{t.text}<Link tip={t} /></p>)}

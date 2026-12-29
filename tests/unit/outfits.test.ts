@@ -5,7 +5,7 @@ import { readWeather, type Weather } from '../../src/lib/weather';
 
 let n = 0;
 const it_ = (name: string, type: string, more: Partial<Item> = {}): Item => ({ id: `i${String(++n).padStart(2, '0')}`, household_id: 'h', child_id: null, name, type, description: null, nz_size: '000', label_size: null, layer: null, warmth: null, tog: null,
-  room_min: null, room_max: null, seasons: [], colours: [], pattern: null, fabric: null, occasions: [], fit: 'fits_now', condition: 'good', source: null, giver: null, cost: null, storage_location: null, brand: null, quantity: 1, favourite: false,
+  room_min: null, room_max: null, seasons: [], colours: [], pattern: null, fabric: null, occasions: [], fit: 'fits_now', condition: 'good', source: null, giver: null, cost: null, storage_location: null, brand: null, quantity: 1, set_id: null, favourite: false,
   keepsake: false, has_cords: false, is_bulky: false, status: 'in_use', status_date: '2026-12-01', status_note: null, archived_at: null, created_at: '', ...more });
 const drawer = [it_('White singlet', 'singlet', { warmth: 'light' }), it_('Stripe bodysuit', 'bodysuit', { warmth: 'light' }), it_('Plain bodysuit', 'bodysuit', { warmth: 'light' }), it_('Floral romper', 'onesie', { warmth: 'light' }), it_('Sage onesie', 'onesie', { warmth: 'medium' }),
   it_('Mustard jumper', 'top', { warmth: 'warm' }), it_('Merino cardigan', 'top', { warmth: 'medium' }), it_('Leggings', 'bottoms'), it_('Puffer', 'outerwear', { warmth: 'warm', is_bulky: true }), it_('Rain suit', 'outerwear', { warmth: 'medium' }),
@@ -65,6 +65,13 @@ describe('other rules', () => {
     for (const q of [ask({}), ask({ feels: 4, weather: sky({ feels: 4, rain: true }) })]) for (const idea of suggest(q).ideas) idea.pieces.forEach((p, k) => { if (p.slot === 'torso') for (const s of swaps(q, idea.pieces, k)) expect(s.type === 'outerwear').toBe(p.item.type === 'outerwear'); });
   });
   it('covers legs from strong sun, even when hot', () => expect(names(ask({ feels: 29, weather: sky({ feels: 29, uv: 11 }) }))[0]).toContain('Floral romper'));
+  it('keeps a set together when it suits, but never past a safety rule', () => {
+    const set = { set_id: 's', warmth: 'light' }, mine = [...drawer, it_('Zebra set top', 'top', set), it_('Zebra set leggings', 'bottoms', set), it_('Zebra set hat', 'hat', { ...set, has_cords: true })];
+    const first = names(ask({ items: mine, feels: 18 }))[0]; if (first.includes('Zebra set top')) expect(first).toContain('Zebra set leggings');
+    expect(names(ask({ items: mine, feels: 18 })).some((x) => x.includes('Zebra set top') && x.includes('Zebra set leggings'))).toBe(true);
+    expect(names(ask({ items: mine, where: 'sleep', feels: 18 })).flat()).not.toContain('Zebra set hat');
+    expect(names(ask({ items: mine.map((i) => (i.name === 'Zebra set leggings' ? { ...i, status: 'lost' } : i)), feels: 18 })).flat()).not.toContain('Zebra set leggings');
+  });
   it('warns about cords and fleece that are showing', () => expect(warnings([{ slot: 'torso', item: it_('Ribbon dress', 'dress', { has_cords: true, fabric: 'polyester' }) }])).toHaveLength(2));
 });
 it('reads the forecast and looks four hours ahead', () => {

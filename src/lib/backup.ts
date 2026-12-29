@@ -1,9 +1,9 @@
 import * as O from './options';
 import { BUCKET, db } from './supabase';
-import type { Item } from './types';
+import type { Item, SetRow } from './types';
 
 // One locked file with every record and photo. It is made on the phone, and the password never leaves it.
-const TABLES = ['children', 'measurements', 'items', 'item_photos', 'item_events', 'outfits', 'outfit_items', 'wear_log', 'wishes', 'settings'] as const;
+const TABLES = ['children', 'measurements', 'sets', 'items', 'item_photos', 'item_events', 'outfits', 'outfit_items', 'wear_log', 'wishes', 'settings'] as const;
 const ORDER: Record<string, string[]> = { outfit_items: ['outfit_id', 'item_id'], settings: ['household_id'], measurements: ['measured_on', 'id'], wear_log: ['worn_on', 'id'] };
 type Row = Record<string, any>;
 export type Contents = { version: 1; made_at: string; tables: Record<(typeof TABLES)[number], Row[]>; photos: { path: string; size: number }[] };
@@ -52,7 +52,7 @@ export async function unlock(file: Blob, password: string): Promise<{ contents: 
 export async function makeBackup(password: string, say: (s: string) => void) {
   say('Reading the records…');
   const lists = await Promise.all(TABLES.map(everything)), tables = Object.fromEntries(TABLES.map((t, k) => [t, lists[k]])) as Contents['tables'];
-  const paths = tables.item_photos.map((p) => p.path as string), photos = await photosFor(paths, (n) => say(`Reading photos: ${n} of ${paths.length}`));
+  const paths = [...tables.item_photos.map((p) => p.path as string), ...tables.sets.flatMap((r) => r.photos as string[])], photos = await photosFor(paths, (n) => say(`Reading photos: ${n} of ${paths.length}`));
   say('Locking the file…');
   const blob = await lock({ version: 1, made_at: new Date().toISOString(), tables, photos: paths.map((path, k) => ({ path, size: photos[k].length })) }, photos, password);
   // Opens the finished file again before calling it good.
@@ -73,16 +73,25 @@ async function newIds(household: string, old: string[]) {
 
 /** Puts a backup into an empty wardrobe, or carries on with one this same file has already started. */
 export async function restore(household: string, c: Contents, photos: Map<string, Uint8Array<ArrayBuffer>>, say: (s: string) => void) {
-  const T = c.tables, ids = await newIds(household, [...[T.children, T.measurements, T.items, T.outfits, T.wear_log, T.wishes].flatMap((t) => t.map((r) => r.id as string)), ...T.item_photos.map((p) => p.path as string)]);
+  // Backups made before sets existed don't have that list.
+  const T = { ...c.tables, sets: c.tables.sets ?? [] }, ids = await newIds(household, [...[T.children, T.measurements, T.sets, T.items, T.outfits, T.wear_log, T.wishes].flatMap((t) => t.map((r) => r.id as string)), ...T.item_photos.map((p) => p.path as string), ...T.sets.flatMap((r) => r.photos as string[])]);
   const id = (old: string) => { const n = ids.get(old); if (!n) throw new Error('not_backup'); return n; }, kid = (old: string | null) => (old ? id(old) : null), ours = new Set(ids.values());
   say('Checking the wardrobe is empty…');
-  for (const t of ['children', 'items', 'wishes'] as const) if ((await everything(t)).some((r) => !ours.has(r.id))) throw new Error('not_empty');
+  for (const t of ['children', 'items', 'wishes', 'sets'] as const) if ((await everything(t)).some((r) => !ours.has(r.id))) throw new Error('not_empty');
 
   const only = (r: Row, keys: string[]) => Object.fromEntries(keys.filter((k) => k in r).map((k) => [k, r[k]]));
   const ok = (r: { error: unknown }) => { if (r.error) throw r.error; };
   // Adds a row, or reports that an earlier try already did.
   const add = async (table: string, row: Row) => { const { error } = await db.from(table).insert({ ...row, household_id: household }); if (error && error.code !== '23505') throw error; return !error; };
   const steps: (() => Promise<unknown>)[] = [];
+  const put = async (old: string) => {
+    const bytes = photos.get(old); if (!bytes) throw new Error('not_backup');
+    const ext = old.split('.').pop() as string, path = `${household}/${id(old)}.${ext}`, type = `image/${ext === 'jpg' ? 'jpeg' : ext}`;
+    const up = await db.storage.from(BUCKET).upload(path, new Blob([bytes], { type }), { contentType: type, cacheControl: '300' });
+    if (up.error && !/exists/i.test(up.error.message)) throw up.error;
+    return path;
+  };
+  for (const r of T.sets) steps.push(async () => { const now: string[] = []; for (const p of r.photos) now.push(await put(p)); await add('sets', { id: id(r.id), name: r.name, photos: now }); });
   const ITEM = ['name', 'description', 'nz_size', 'label_size', 'type', 'layer', 'warmth', 'tog', 'room_min', 'room_max', 'seasons', 'colours', 'pattern', 'fabric', 'occasions', 'fit', 'condition', 'source', 'giver', 'cost', 'storage_location', 'brand', 'quantity', 'favourite', 'keepsake', 'has_cords', 'is_bulky'];
   for (const r of T.children) steps.push(async () => {
     await add('children', { ...only(r, ['nickname', 'birth_date', 'due_date']), id: id(r.id) });
@@ -94,17 +103,14 @@ export async function restore(household: string, c: Contents, photos: Map<string
     const log = T.item_events.filter((e) => e.item_id === r.id && (e.kind === 'added' || e.kind === 'status')).sort((a, b) => a.id - b.id).map((e) => ({ status: e.to_status, status_date: e.event_date, status_note: e.note }));
     const past = log.length ? log : [{ status: r.status, status_date: r.status_date, status_note: r.status_note }];
     let done = 1;
-    if (!await add('items', { ...only(r, ITEM), ...past[0], id: id(r.id), child_id: kid(r.child_id) })) {
+    if (!await add('items', { ...only(r, ITEM), ...past[0], id: id(r.id), child_id: kid(r.child_id), set_id: kid(r.set_id ?? null) })) {
       const x = await db.from('item_events').select('id', { count: 'exact', head: true }).eq('item_id', id(r.id)).in('kind', ['added', 'status']); ok(x); done = x.count ?? 1;
     }
     for (const s of past.slice(done)) ok(await db.from('items').update(s).eq('id', id(r.id)));
     if (r.archived_at) ok(await db.from('items').update({ archived_at: r.archived_at }).eq('id', id(r.id)));
   });
   for (const r of T.item_photos) steps.push(async () => {
-    const bytes = photos.get(r.path); if (!bytes) throw new Error('not_backup');
-    const ext = r.path.split('.').pop() as string, path = `${household}/${id(r.path)}.${ext}`, type = `image/${ext === 'jpg' ? 'jpeg' : ext}`;
-    const up = await db.storage.from(BUCKET).upload(path, new Blob([bytes], { type }), { contentType: type, cacheControl: '300' });
-    if (up.error && !/exists/i.test(up.error.message)) throw up.error;
+    const path = await put(r.path);
     await add('item_photos', { item_id: id(r.item_id), path, position: r.position });
     if (r.hidden_at) ok(await db.from('item_photos').update({ hidden_at: r.hidden_at }).eq('path', path));
   });
@@ -124,9 +130,9 @@ export async function restore(household: string, c: Contents, photos: Map<string
 
 /** Safe to open in a spreadsheet: text that looks like a formula is kept as text. */
 export const cell = (v: unknown) => { let s = v === null || v === undefined ? '' : String(v); if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`; return /[",\n\r]/.test(s) || s !== s.trim() ? `"${s.replaceAll('"', '""')}"` : s; };
-export function toCsv(items: Item[], who: (id: string | null) => string): string {
+export function toCsv(items: Item[], who: (id: string | null) => string, set: (id: string | null) => string): string {
   const L = (v: string[], o: Record<string, string>) => v.map((x) => o[x]).join('; '), yes = (b: boolean) => (b ? 'Yes' : '');
-  const cols: [string, (i: Item) => unknown][] = [['Name', (i) => i.name], ['For', (i) => who(i.child_id)], ['Type', (i) => O.TYPE[i.type]], ['NZ size', (i) => i.nz_size && `Size ${i.nz_size}`], ['Size on label', (i) => i.label_size], ['Status', (i) => O.STATUS[i.status]], ['Status date', (i) => i.status_date], ['Status note', (i) => i.status_note],
+  const cols: [string, (i: Item) => unknown][] = [['Name', (i) => i.name], ['For', (i) => who(i.child_id)], ['Type', (i) => O.TYPE[i.type]], ['Set', (i) => set(i.set_id)], ['NZ size', (i) => i.nz_size && `Size ${i.nz_size}`], ['Size on label', (i) => i.label_size], ['Status', (i) => O.STATUS[i.status]], ['Status date', (i) => i.status_date], ['Status note', (i) => i.status_note],
     ['Fit', (i) => i.fit && O.FIT[i.fit]], ['Warmth', (i) => i.warmth && O.WARMTH[i.warmth]], ['TOG', (i) => i.tog], ['Room from', (i) => i.room_min], ['Room to', (i) => i.room_max], ['Layer', (i) => i.layer && O.LAYER[i.layer]], ['Seasons', (i) => L(i.seasons, O.SEASON)], ['Colours', (i) => L(i.colours, O.COLOUR)], ['Pattern', (i) => i.pattern && O.PATTERN[i.pattern]],
     ['Fabric', (i) => i.fabric], ['Occasions', (i) => L(i.occasions, O.OCCASION)], ['Condition', (i) => i.condition && O.CONDITION[i.condition]], ['Where from', (i) => i.source && O.SOURCE[i.source]], ['Who from', (i) => i.giver], ['Cost', (i) => i.cost], ['Kept in', (i) => i.storage_location], ['Brand', (i) => i.brand], ['How many', (i) => i.quantity],
     ['Favourite', (i) => yes(i.favourite)], ['Keepsake', (i) => yes(i.keepsake)], ['Cords or ties', (i) => yes(i.has_cords)], ['Bulky', (i) => yes(i.is_bulky)], ['Description', (i) => i.description], ['Added', (i) => i.created_at.slice(0, 10)]];
@@ -146,8 +152,8 @@ export function zip(files: { name: string; bytes: Uint8Array<ArrayBuffer> }[]): 
   const end = new DataView(new ArrayBuffer(22)); end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true); end.setUint32(12, size, true); end.setUint32(16, at, true);
   return new Blob([...parts, ...index, end.buffer as ArrayBuffer], { type: 'application/zip' });
 }
-export async function photoZip(items: Item[], photos: { path: string; item_id: string }[], csv: string, say: (s: string) => void): Promise<Blob> {
-  const mine = photos.filter((p) => items.some((i) => i.id === p.item_id)), bytes = await photosFor(mine.map((p) => p.path), (n) => say(`Reading photos: ${n} of ${mine.length}`));
-  const named = mine.map((p, k) => { const i = items.find((x) => x.id === p.item_id)!; return { name: `photos/${String(k + 1).padStart(4, '0')} ${i.name.replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'item'}.${p.path.split('.').pop()}`, bytes: bytes[k] }; });
+export async function photoZip(items: Item[], photos: { path: string; item_id: string }[], sets: SetRow[], csv: string, say: (s: string) => void): Promise<Blob> {
+  const mine = [...photos.flatMap((p) => { const i = items.find((x) => x.id === p.item_id); return i ? [{ path: p.path, name: i.name }] : []; }), ...sets.flatMap((x) => x.photos.map((path) => ({ path, name: `${x.name} set` })))], bytes = await photosFor(mine.map((p) => p.path), (n) => say(`Reading photos: ${n} of ${mine.length}`));
+  const named = mine.map((p, k) => { return { name: `photos/${String(k + 1).padStart(4, '0')} ${p.name.replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'item'}.${p.path.split('.').pop()}`, bytes: bytes[k] }; });
   return zip([{ name: 'clothes.csv', bytes: new TextEncoder().encode(csv) }, ...named]);
 }

@@ -1,12 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { db } from './supabase';
-import type { Child, Item, Measurement, Outfit, OutfitItem, Photo, Wear, Wish } from './types';
+import type { Child, Item, Measurement, Outfit, OutfitItem, Photo, SetRow, Wear, Wish } from './types';
 import type { Place } from './weather';
 
 type Toast = { text: string; undo?: () => void } | null;
 export type WearRow = Wear & { child_id: string; place: Outfit['place']; items: string[] };
 type Store = {
-  settings: Place | null; outfits: Outfit[]; outfitItems: OutfitItem[]; wears: WearRow[]; wishes: Wish[];
+  settings: Place | null; outfits: Outfit[]; outfitItems: OutfitItem[]; wears: WearRow[]; wishes: Wish[]; sets: SetRow[];
   household: string; children: Child[]; child: Child | null; pickChild: (id: string) => void; measurements: Measurement[]; items: Item[];
   photos: Map<string, Photo[]>; reload: () => Promise<void>; putItem: (i: Item) => void; toast: Toast; say: (t: Toast) => void;
 };
@@ -30,7 +30,7 @@ export async function setStatus(item: Item, status: string, date: string, note: 
 }
 
 export function StoreProvider({ children: view, onNoHousehold }: { children: ReactNode; onNoHousehold: ReactNode }) {
-  const [data, setData] = useState<{ household: string; kids: Child[]; measurements: Measurement[]; items: Item[]; photos: Photo[]; settings: Place | null; outfits: Outfit[]; outfitItems: OutfitItem[]; wears: Wear[]; wishes: Wish[] } | null>(null);
+  const [data, setData] = useState<{ household: string; kids: Child[]; measurements: Measurement[]; items: Item[]; photos: Photo[]; settings: Place | null; outfits: Outfit[]; outfitItems: OutfitItem[]; wears: Wear[]; wishes: Wish[]; sets: SetRow[] } | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'none' | 'error'>('loading');
   const [childId, setChildId] = useState(() => localStorage.getItem('bcw.child'));
   const [toast, say] = useState<Toast>(null);
@@ -40,11 +40,11 @@ export function StoreProvider({ children: view, onNoHousehold }: { children: Rea
       const { data: m, error } = await db.from('household_members').select('household_id').limit(1);
       if (error) throw error;
       if (!m.length) return setState('none');
-      const [kids, measurements, items, photos, outfits, outfitItems, wears, wishes, set] = await Promise.all([all<Child>('children', 'created_at'), all<Measurement>('measurements', 'measured_on'),
+      const [kids, measurements, items, photos, outfits, outfitItems, wears, wishes, sets, set] = await Promise.all([all<Child>('children', 'created_at'), all<Measurement>('measurements', 'measured_on'),
         all<Item>('items', 'created_at'), all<Photo>('item_photos', 'position'),
-        all<Outfit>('outfits', 'created_at'), all<OutfitItem>('outfit_items', 'outfit_id', 'item_id'), all<Wear>('wear_log', 'worn_on'), all<Wish>('wishes', 'created_at'), db.from('settings').select('place_name,latitude,longitude').limit(1)]);
+        all<Outfit>('outfits', 'created_at'), all<OutfitItem>('outfit_items', 'outfit_id', 'item_id'), all<Wear>('wear_log', 'worn_on'), all<Wish>('wishes', 'created_at'), all<SetRow>('sets', 'created_at'), db.from('settings').select('place_name,latitude,longitude').limit(1)]);
       if (set.error) throw set.error;
-      setData({ household: m[0].household_id, kids, measurements, items, photos, outfits, outfitItems, wears, wishes, settings: set.data[0] ?? null });
+      setData({ household: m[0].household_id, kids, measurements, items, photos, outfits, outfitItems, wears, wishes, sets, settings: set.data[0] ?? null });
       setState('ready');
     } catch { setState((s) => (s === 'ready' ? s : 'error')); }
   }, []);
@@ -65,8 +65,8 @@ export function StoreProvider({ children: view, onNoHousehold }: { children: Rea
     return {
       household: data.household, children: kids, child: kids.find((c) => c.id === childId) ?? kids[0] ?? null,
       pickChild: (id) => { localStorage.setItem('bcw.child', id); setChildId(id); },
-      measurements: data.measurements, items: data.items.filter((i) => !i.archived_at).map((i) => ({ ...i, photo: photos.get(i.id)?.[0]?.path })), photos,
-      settings: data.settings, wishes: data.wishes, outfits: data.outfits, outfitItems: data.outfitItems,
+      measurements: data.measurements, items: data.items.filter((i) => !i.archived_at).map((i) => ({ ...i, photo: photos.get(i.id)?.[0]?.path ?? data.sets.find((s) => s.id === i.set_id)?.photos[0] })), photos,
+      settings: data.settings, wishes: data.wishes, sets: data.sets, outfits: data.outfits, outfitItems: data.outfitItems,
       wears: data.wears.flatMap((w) => { const o = data.outfits.find((x) => x.id === w.outfit_id); return o ? [{ ...w, child_id: o.child_id, place: o.place, items: data.outfitItems.filter((x) => x.outfit_id === o.id).map((x) => x.item_id) }] : []; }), reload, toast, say,
       putItem: (i) => setData((d) => d && ({ ...d, items: d.items.some((x) => x.id === i.id) ? d.items.map((x) => (x.id === i.id ? i : x)) : [i, ...d.items] })),
     };

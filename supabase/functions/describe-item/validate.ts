@@ -30,10 +30,15 @@ function sniff(b: Uint8Array): string | null {
   return null;
 }
 
-/** Accepts only {images: [base64, ...]} with real JPEG, PNG or WebP bytes. */
+export type Piece = Pick<Draft, 'name' | 'description' | 'type' | 'layer' | 'warmth' | 'has_cords' | 'is_bulky'>;
+export type SetDraft = Pick<Draft, 'name' | 'seasons' | 'colours' | 'pattern' | 'label_readable' | 'label_size' | 'nz_size' | 'fabric' | 'brand'> & { pieces: Piece[] };
+export const MAX_PIECES = 8;
+
+/** Accepts only {images: [base64, ...]}, with real JPEG, PNG or WebP bytes, and an optional set: true. */
 export function readImages(body: unknown): InputImage[] | null {
   if (!body || typeof body !== 'object' || Array.isArray(body)) return null;
-  const keys = Object.keys(body);
+  if ('set' in body && (body as { set: unknown }).set !== true) return null;
+  const keys = Object.keys(body).filter((k) => k !== 'set');
   const images = (body as { images?: unknown }).images;
   if (keys.length !== 1 || !Array.isArray(images) || images.length < 1 || images.length > MAX_IMAGES) return null;
   const out: InputImage[] = [];
@@ -72,4 +77,14 @@ export function cleanDraft(raw: unknown): Draft | null {
     fabric: label ? plain(r.fabric, 80) || null : null, brand: label ? plain(r.brand, 60) || null : null,
     has_cords: r.has_cords === true, is_bulky: r.is_bulky === true,
   };
+}
+
+/** A set: shared details, then one short entry per piece, each held to the same rules as a single item. */
+export function cleanSet(raw: unknown): SetDraft | null {
+  const d = cleanDraft(raw), list = (raw as { pieces?: unknown } | null)?.pieces;
+  if (!d || !Array.isArray(list)) return null;
+  const pieces = list.slice(0, MAX_PIECES).map(cleanDraft).filter((p) => p !== null)
+    .map(({ name, description, type, layer, warmth, has_cords, is_bulky }) => ({ name, description, type, layer, warmth, has_cords, is_bulky }));
+  const { name, seasons, colours, pattern, label_readable, label_size, nz_size, fabric, brand } = d;
+  return pieces.length ? { name, seasons, colours, pattern, label_readable, label_size, nz_size, fabric, brand, pieces } : null;
 }

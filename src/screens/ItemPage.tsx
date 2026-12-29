@@ -4,12 +4,13 @@ import { niceDate } from '../lib/sizes';
 import { setStatus, useStore } from '../lib/store';
 import { db } from '../lib/supabase';
 import type { Item, ItemEvent } from '../lib/types';
+import { SetLink } from './Sets';
 import { Field, go, Icon, Photo, Select, Sheet, today, Top } from '../ui';
 
 const list = (v: string[], o: Record<string, string>) => v.map((x) => o[x]).join(', ');
 
 export function ItemPage({ item }: { item: Item }) {
-  const { photos, putItem, say, children, reload } = useStore();
+  const { photos, sets, putItem, say, children, reload } = useStore();
   const [open, setOpen] = useState(false), [events, setEvents] = useState<ItemEvent[]>([]);
   const [status, pick] = useState(item.status), [date, setDate] = useState(today()), [note, setNote] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false);
   useEffect(() => { void db.from('item_events').select('id,kind,from_status,to_status,event_date,note').eq('item_id', item.id).order('id', { ascending: false }).then(({ data }) => setEvents(data ?? [])); }, [item]);
@@ -31,7 +32,7 @@ export function ItemPage({ item }: { item: Item }) {
   };
   const favourite = async () => { const { data } = await db.from('items').update({ favourite: !item.favourite }).eq('id', item.id).select().single<Item>(); if (data) putItem(data); else say({ text: 'That didn’t save. Try again.' }); };
 
-  const past = O.isPast(item.status), pics = photos.get(item.id) ?? [];
+  const past = O.isPast(item.status), pics = photos.get(item.id) ?? [], ours = sets.find((s) => s.id === item.set_id)?.photos ?? [];
   const facts: [string, string | null | undefined | false][] = [['Size on label', item.label_size], ['Type', O.TYPE[item.type]], ['Fit', item.fit && O.FIT[item.fit]], ['Warmth', item.warmth && O.WARMTH[item.warmth]],
     ['TOG', item.tog !== null && String(item.tog)], ['Room', (item.room_min !== null || item.room_max !== null) && `${item.room_min ?? 'up'} to ${item.room_max ?? 'any'}°C`], ['Layer', item.layer && O.LAYER[item.layer]], ['Season', list(item.seasons, O.SEASON)], ['Colour', list(item.colours, O.COLOUR)], ['Pattern', item.pattern && O.PATTERN[item.pattern]],
     ['Fabric', item.fabric], ['Occasion', list(item.occasions, O.OCCASION)], ['Condition', item.condition && O.CONDITION[item.condition]], ['Brand', item.brand], ['Kept in', item.storage_location],
@@ -40,6 +41,7 @@ export function ItemPage({ item }: { item: Item }) {
   return <><Top title={item.name} action={<button className="round" aria-label="Favourite" aria-pressed={item.favourite} onClick={favourite}><Icon name="heart" fill={item.favourite} /></button>} />
     <main>
       {pics.length > 0 ? <div className="gallery" tabIndex={0} role="group" aria-label="Photos">{pics.map((p, i) => <Photo key={p.id} path={p.path} alt={`${item.name}, photo ${i + 1}`} />)}</div>
+        : ours.length > 0 ? <div><div className="gallery" tabIndex={0} role="group" aria-label="Photos of the set">{ours.map((p, i) => <Photo key={p} path={p} alt={`The whole set, photo ${i + 1}`} />)}</div><p className="hint">Photo of the whole set. <a href={`#/edit/${item.id}`}>Add one of just this piece</a></p></div>
         : <button className="photo none wide" onClick={() => go(`/edit/${item.id}`)}><Icon name="camera" size={32} />Add a photo</button>}
       <section><div className="lead"><span className="sizetag">{item.nz_size ?? '?'}</span><div><b>{item.nz_size ? `Size ${item.nz_size}` : 'No size yet'}</b><span>{O.STATUS[item.status]} since {niceDate(item.status_date)}{item.status_note && `. ${item.status_note}`}</span></div></div>
         {item.description && <p>{item.description}</p>}
@@ -48,6 +50,7 @@ export function ItemPage({ item }: { item: Item }) {
           <button className="outline" onClick={() => { pick(item.status); setDate(today()); setNote(''); setError(''); setOpen(true); }}>Change status</button><button className="outline" onClick={() => go(`/edit/${item.id}`)}>Edit details</button></div>
       </section>
       <section><h2>Details</h2><dl>{facts.filter(([, x]) => x).map(([k, x]) => <div key={k}><dt>{k}</dt><dd>{x}</dd></div>)}</dl></section>
+      <SetLink item={item} />
       <section><h2>History</h2><ol className="history">{events.map((e) => <li key={e.id}><time>{niceDate(e.event_date)}</time><span>{e.kind === 'added' ? `Added, ${O.STATUS[e.to_status!]?.toLowerCase()}` : e.kind === 'status' ? O.STATUS[e.to_status!] : e.kind === 'archived' ? 'Removed' : 'Put back'}{e.note && `. ${e.note}`}</span></li>)}</ol></section>
       <button className="quiet" onClick={archive}>Added by mistake? Remove it</button>
       <Sheet title="Change status" open={open} onClose={() => setOpen(false)}><form className="form" onSubmit={submit}>
