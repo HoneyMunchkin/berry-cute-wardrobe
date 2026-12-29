@@ -177,3 +177,10 @@ export function swaps(q: Ask, pieces: Piece[], at: number): Item[] {
     && (old.slot !== 'torso' || (stacks([...rest.filter((p) => p.slot === 'torso').map((p) => p.item), i].sort((x, y) => rank(x) - rank(y)))
       && !(LEGS_IN.includes(old.item.type) && !LEGS_IN.includes(i.type)) && isOuter(old.item) === isOuter(i))));
 }
+
+/** Splits pieces into even rows of up to three, so nothing hangs alone unless it has to. */
+export function lineRows<T>(xs: T[]): T[][] {
+  const out: T[][] = [], rows = Math.ceil(xs.length / 3);
+  for (let r = 0, at = 0; r < rows; r++) { const n = Math.ceil((xs.length - at) / (rows - r)); out.push(xs.slice(at, at + n)); at += n; }
+  return out;
+}

@@ -1,6 +1,5 @@
-import { lineRows } from '../../src/screens/WashingLine';
 import { describe, expect, it } from 'vitest';
-import { guessYours, suggest, swaps, warnings, type Ask } from '../../src/lib/outfits';
+import { guessYours, lineRows, suggest, swaps, warnings, type Ask } from '../../src/lib/outfits';
 import type { Item } from '../../src/lib/types';
 import { readWeather, type Weather } from '../../src/lib/weather';
 
