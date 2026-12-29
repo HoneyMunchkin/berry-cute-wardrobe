@@ -62,3 +62,10 @@ export async function copyPhoto(from: string, household: string): Promise<string
   const up = await db.storage.from(BUCKET).upload(path, new Blob([data], { type }), { contentType: type, cacheControl: '300' }); if (up.error) throw up.error;
   return path;
 }
+
+/** Makes the small copy the AI helper needs from a photo that is already saved. */
+export async function savedForAi(path: string): Promise<Blob> {
+  const { data, error } = await db.storage.from(BUCKET).download(path); if (error) throw error;
+  const bitmap = await createImageBitmap(data);
+  try { return await draw(bitmap, 768, 550_000); } finally { bitmap.close(); }
+}

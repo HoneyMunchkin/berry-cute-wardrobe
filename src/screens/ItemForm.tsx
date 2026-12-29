@@ -1,7 +1,7 @@
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import * as O from '../lib/options';
 import { lookalikes } from '../lib/planning';
-import { toBase64, uploadPhoto } from '../lib/photos';
+import { savedForAi, toBase64, uploadPhoto } from '../lib/photos';
 import { useStore } from '../lib/store';
 import { db } from '../lib/supabase';
 import type { Item, ItemFields } from '../lib/types';
@@ -32,7 +32,7 @@ export function ItemForm({ item, set: into, switcher }: { item?: Item; set?: str
   const draft = async () => {
     setAi('busy');
     try {
-      const images = await Promise.all(fresh.map((p) => toBase64(p.ai)));
+      const images = await Promise.all([...kept.map((p) => savedForAi(p.path)), ...fresh.map((p) => p.ai)].map(async (b) => toBase64(await b)));
       const { data, error } = await db.functions.invoke('describe-item', { body: { images } });
       if (error) return setAi((error as { context?: Response }).context?.status === 429 ? AI_LIMIT : AI_OFF);
       const d = data.draft;
@@ -73,8 +73,8 @@ export function ItemForm({ item, set: into, switcher }: { item?: Item; set?: str
   return <><Top title={item ? 'Edit item' : 'Add an item'} /><main>{switcher}{!item && v.set_id && <p>For <b>{sets.find((s) => s.id === v.set_id)?.name}</b>. Shared details are filled in.</p>}<form onSubmit={save} className="form">
     <section aria-label="Photos"><PhotoPicker pics={pics} kept={kept} onHide={hide} />
       <p className="hint">Up to 3 photos of one item. Include the label if you can. Keep your child out of the shot.</p>
-      {fresh.length > 0 && <div className="ai"><button type="button" className="outline" disabled={ai === 'busy'} onClick={draft}>{ai === 'busy' ? 'Looking at the photo…' : 'Fill in details from the photo'}</button>
-        <p role="status">{ai === 'done' ? `Drafted by AI. Check every detail before saving.${v.nz_size ? '' : ' The size couldn’t be read, so please add it.'}` : ai === 'idle' || ai === 'busy' ? 'This sends the photo to Google’s AI. You can also type the details yourself.' : ai}</p></div>}
+      {kept.length + fresh.length > 0 && <div className="ai"><button type="button" className="outline" disabled={ai === 'busy'} onClick={draft}>{ai === 'busy' ? 'Looking at the photo…' : 'Fill in details from the photo'}</button>
+        <p role="status">{ai === 'done' ? `${item ? 'AI filled in the empty boxes it could.' : 'Drafted by AI.'} Check every detail before saving.${v.nz_size ? '' : ' The size couldn’t be read, so please add it.'}` : ai === 'idle' || ai === 'busy' ? `This sends the photo to Google’s AI. ${item ? 'It only fills in empty boxes. To get a new description, clear the old one first.' : 'You can also type the details yourself.'}` : ai}</p></div>}
     </section>
     <Field label="Name"><input required maxLength={80} value={v.name} onChange={(e) => set('name')(e.target.value)} placeholder="Strawberry bodysuit" /></Field>
     <Field label="Type"><select required value={v.type} onChange={(e) => set('type')(e.target.value)}><option value="">Choose a type</option>{Object.entries(O.TYPE).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>

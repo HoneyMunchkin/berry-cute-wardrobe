@@ -73,6 +73,15 @@ it('adds an item from a photo, with the AI draft and by hand', async () => {
   }
   await page.waitForFunction(() => [...document.images].some((i) => i.naturalWidth > 0)); await shot('06-item', true); await fits();
 });
+it('fills in empty boxes from a photo that is already saved, and keeps what was typed', async () => {
+  const mine = sql(`select i.id from public.items i join public.item_photos p on p.item_id = i.id join public.household_members m on m.household_id = i.household_id where m.user_id = '${id}' and i.name = 'Gingham sunhat'`);
+  await page.goto(`${SITE}#/edit/${mine}`); await page.getByText('It only fills in empty boxes').waitFor(); const name = await page.getByLabel('Name', { exact: true }).inputValue(), type = await pick('Type').inputValue();
+  await page.getByLabel('Name', { exact: true }).fill('My own name'); await page.getByLabel('Description').fill('');
+  await page.getByRole('button', { name: 'Fill in details from the photo' }).click(); await page.getByText('AI filled in the empty boxes').waitFor();
+  expect(await page.getByLabel('Description').inputValue()).toBe('Soft romper. See'); expect(await page.getByLabel('Name', { exact: true }).inputValue()).toBe('My own name'); expect(await pick('Type').inputValue()).toBe(type);
+  await shot('28-saved-photo-ai'); await fits(); await page.getByLabel('Name', { exact: true }).fill(name);
+  await page.getByRole('button', { name: 'Save changes' }).click(); await page.getByText('Changes saved').waitFor(); expect(sql(`select description from public.items where id = '${mine}'`)).toBe('Soft romper. See');
+});
 it('changes status, undoes it, and moves an item to Past items and back', async () => {
   await page.getByRole('button', { name: 'Put in the wash' }).click(); await page.getByRole('button', { name: 'Undo' }).click(); await page.getByRole('button', { name: 'Put in the wash' }).waitFor();
   await page.getByRole('button', { name: 'Change status' }).click(); await pick('Status').selectOption('given_away'); await page.getByLabel('Note (optional)').fill('Cousin'); await shot('07-status');
@@ -174,7 +183,7 @@ it('exports, makes a locked backup, and restores it into an empty wardrobe', asy
   await p2.waitForFunction(() => [...document.images].some((i) => i.naturalWidth > 0)); await ctx.close();
 }, 60000);
 it('stores photos without location data, and only app files offline', async () => {
-  const p = sql(`select path from public.item_photos p join public.household_members m using (household_id) where m.user_id = '${id}' limit 1`);
+  const p = sql(`select path from public.item_photos p join public.household_members m using (household_id) where m.user_id = '${id}' and i.name = 'Gingham sunhat'`);
   const b = Buffer.from(await (await admin.storage.from('wardrobe').download(p)).data!.arrayBuffer());
   expect(b.includes('Exif')).toBe(false); expect(b.includes('GPS')).toBe(false);
   const kept: string[] = await page.evaluate(async () => { const out: string[] = []; for (const k of await caches.keys()) for (const r of await (await caches.open(k)).keys()) out.push(r.url); return out; });
