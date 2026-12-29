@@ -1,12 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
+import { lineRows } from '../lib/outfits';
 import { Strawberry } from '../ui';
 
-/** Splits pieces into even rows of up to three, so nothing hangs alone unless it has to. */
-export function lineRows<T>(xs: T[]): T[][] {
-  const out: T[][] = [], rows = Math.ceil(xs.length / 3);
-  for (let r = 0, at = 0; r < rows; r++) { const n = Math.ceil((xs.length - at) / (rows - r)); out.push(xs.slice(at, at + n)); at += n; }
-  return out;
-}
 const SAG = 14, sag = (t: number) => SAG * 4 * t * (1 - t);
 
 /** A strawberry peg. */
