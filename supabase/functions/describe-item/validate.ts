@@ -1,7 +1,7 @@
 // Pure checks shared by the Edge Function and its tests. Everything the model
 // returns is untrusted: only known values and short plain text get through.
 
-export const TYPES = ['bodysuit','singlet','top','bottoms','dress','onesie','sleepwear','sleep_bag','outerwear',
+export const TYPES = ['bodysuit','romper','sleepsuit','singlet','top','bottoms','dress','sleepwear','sleep_bag','outerwear',
   'swimwear','socks','shoes','hat','bib','mittens','accessory','blanket',
   'pram','car_seat','carrier','cot','chair','feeding','bathing','safety','toy','book','other'];
 export const LAYERS = ['base', 'middle', 'outer'];

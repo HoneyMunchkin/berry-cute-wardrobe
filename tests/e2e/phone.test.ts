@@ -59,7 +59,7 @@ it('adds a child and a measurement', async () => {
 });
 it('adds an item from a photo, with the AI draft and by hand', async () => {
   const files = readdirSync(SAMPLES).filter((f) => /\.jpe?g$/.test(f)).slice(0, 5);
-  const rows = [['Floral romper', 'onesie', '000'], ['Knitted romper', 'onesie', '000'], ['Mustard jumper', 'top', '00'], ['Cotton sleepsuit', 'sleepwear', '000'], ['Gingham sunhat', 'hat', '00']];
+  const rows = [['Floral romper', 'romper', '000'], ['Knitted romper', 'romper', '000'], ['Mustard jumper', 'top', '00'], ['Cotton sleepsuit', 'sleepsuit', '000'], ['Gingham sunhat', 'hat', '00']];
   for (const [n, f] of files.entries()) {
     await page.goto(`${SITE}#/add`); await page.locator('input[type=file]').setInputFiles(`${SAMPLES}/${f}`); await page.locator('.shots img').waitFor();
     if (n === 0) {
@@ -232,6 +232,13 @@ it('changes the picture beside the weather', async () => {
     await page.waitForTimeout(150); await page.screenshot({ path: `${SHOTS}/w-${name}.png`, clip: { x: 0, y: 0, width: 390, height: 300 } }); await fits();
   }
   await open(was);
+});
+it('offers romper and sleepsuit, and sorts an old onesie', async () => {
+  sql("update public.items set type = 'onesie' where name = 'Cotton sleepsuit'"); await page.goto('about:blank'); await page.goto(`${SITE}#/clothes`);
+  await page.locator('.grid a').filter({ hasText: 'Cotton sleepsuit' }).click(); await page.getByRole('heading', { name: 'History' }).waitFor(); await page.locator('dd').getByText('Sleepsuit', { exact: true }).waitFor(); expect(await page.getByText('Onesie').count()).toBe(0);
+  await page.getByRole('button', { name: 'Edit details' }).click(); const type = page.getByLabel('Type', { exact: false }).first(); expect(await type.inputValue()).toBe('sleepsuit'); await page.getByText('Put “footless” in the name').waitFor();
+  const offered = await type.locator('option').allInnerTexts(); expect(offered).toEqual(expect.arrayContaining(['Bodysuit', 'Romper', 'Sleepsuit', 'Other sleepwear'])); expect(offered).not.toContain('Onesie');
+  await type.scrollIntoViewIfNeeded(); await shot('60-type'); await fits();
 });
 it('keeps baby gear apart from the clothes, with a short form', async () => {
   await page.goto(`${SITE}#/clothes`); await page.locator('.grid a').first().waitFor(); const clothes = await page.locator('.grid .name').count();

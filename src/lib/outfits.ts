@@ -1,4 +1,4 @@
-import { isGear, OWNED } from './options';
+import { hasFeet, isGear, OWNED } from './options';
 import type { Item } from './types';
 import type { Weather } from './weather';
 
@@ -26,13 +26,13 @@ export const guessYours = (where: Where, t: number) => where === 'sleep' ? (t >=
 
 const isBaby = (months: number | null) => months === null || months < 12;
 const isSynthetic = (i: Item) => /fleece|polyester|nylon|rayon|acrylic/i.test(i.fabric ?? '');
-const DEFAULT_LAYER: Record<string, number> = { singlet: 1, bodysuit: 1, sleepwear: 2, onesie: 2, dress: 2, top: 2, outerwear: 4 };
-const NEARNESS = ['singlet', 'bodysuit', 'sleepwear', 'onesie', 'dress', 'top', 'outerwear'];
+const DEFAULT_LAYER: Record<string, number> = { singlet: 1, bodysuit: 1, sleepwear: 2, sleepsuit: 2, romper: 2, dress: 2, top: 2, outerwear: 4 };
+const NEARNESS = ['singlet', 'bodysuit', 'sleepwear', 'sleepsuit', 'romper', 'dress', 'top', 'outerwear'];
 const base = (i: Item) => (i.layer ? { base: 1, middle: 2, outer: 4 }[i.layer]! : DEFAULT_LAYER[i.type]);
 const rank = (i: Item) => base(i) + NEARNESS.indexOf(i.type) / 10;
 const isTorso = (i: Item) => i.type in DEFAULT_LAYER;
 const isOuter = (i: Item) => i.type === 'outerwear' || i.layer === 'outer';
-const WHOLE = ['onesie', 'sleepwear', 'dress'], LEGS_IN = ['onesie', 'sleepwear'];
+const WHOLE = ['romper', 'sleepsuit', 'sleepwear', 'dress'], LEGS_IN = ['romper', 'sleepsuit', 'sleepwear'];
 const NEUTRAL = ['white', 'cream', 'grey', 'black', 'brown'];
 
 /** Owned, clean, fits now, and allowed for this place. */
@@ -40,7 +40,7 @@ export function allowed(i: Item, where: Where, hot = false): boolean {
   if (i.status !== 'in_use' || !(i.status in OWNED) || i.archived_at || !['fits_now', 'nearly_outgrown'].includes(i.fit ?? '') || i.condition === 'needs_repair') return false;
   if (isGear(i) || ['bib', 'accessory', 'swimwear', 'blanket'].includes(i.type)) return false;
   if (hot && i.warmth === 'warm') return false;
-  if (where === 'sleep') return ['singlet', 'bodysuit', 'onesie', 'sleepwear', 'bottoms', 'sleep_bag', 'socks'].includes(i.type) && !i.has_cords && !i.is_bulky && !isSynthetic(i);
+  if (where === 'sleep') return (['singlet', 'bodysuit', 'sleepsuit', 'sleepwear', 'bottoms', 'sleep_bag', 'socks'].includes(i.type) || i.type === 'romper' && i.occasions.includes('sleep')) && !i.has_cords && !i.is_bulky && !isSynthetic(i);
   if (i.type === 'sleep_bag' || i.type === 'sleepwear' && !i.occasions.some((o) => o !== 'sleep')) return false;
   if (where === 'car') return i.type !== 'outerwear' && !i.is_bulky && i.layer !== 'outer';
   // Daycare clothes get messy or lost, so keepsakes and special clothes stay home.
@@ -68,7 +68,7 @@ export function suggest(q: Ask): Answer {
     if (q.recent?.has(i.id)) s -= 3;
     if (i.seasons.length) s += i.seasons.includes(season) ? 1 : -2;
     if (i.warmth) s += hot || (sleep && feels >= 22) ? { light: 3, medium: -2, warm: -6 }[i.warmth]! : chilly ? { light: -1, medium: 1, warm: 2 }[i.warmth]! : { light: 1, medium: 1, warm: -2 }[i.warmth]!;
-    if (sleep) s += i.type === 'sleepwear' ? 3 : i.occasions.includes('sleep') ? 2 : 0;
+    if (sleep) s += i.type === 'sleepwear' || i.type === 'sleepsuit' ? 3 : i.occasions.includes('sleep') ? 2 : 0;
     else if (i.occasions.length && i.occasions.every((o) => o === 'special')) s -= 4;
     if (out && i.occasions.includes('outing')) s += 1;
     if (hot && sunny && LEGS_IN.includes(i.type)) s += 3; // Covers more skin from the sun.
@@ -117,7 +117,7 @@ export function suggest(q: Ask): Answer {
   const extras = (k: number, s: Item[]): Piece[] => {
     const at = (slot: Slot, xs: Item[]): Piece[] => xs.length ? [{ slot, item: mates(xs, s)[0] ?? xs[k % xs.length] }] : [];
     if (sleep) return at('bag', bags);
-    return [...(sunny || (out && chilly) ? at('head', hats) : []), ...(feels < 20 ? at('feet', socks) : []), ...(out && (q.months ?? 0) >= 10 ? at('feet', shoes) : []), ...(out && feels < 8 ? at('hands', mitts) : [])];
+    return [...(sunny || (out && chilly) ? at('head', hats) : []), ...(feels < 20 && !s.some(hasFeet) ? at('feet', socks) : []), ...(out && (q.months ?? 0) >= 10 ? at('feet', shoes) : []), ...(out && feels < 8 ? at('hands', mitts) : [])];
   };
   const gaps = (s: Item[]): string[] => {
     const m: string[] = [], have = s.filter(isTorso).length;
@@ -127,7 +127,7 @@ export function suggest(q: Ask): Answer {
     if (wet && !s.some((i) => i.type === 'outerwear')) m.push('A rain layer');
     if (sunny && !hats.length) m.push('A sunhat');
     if (out && chilly && !sunny && !hats.length) m.push('A warm hat');
-    if (!sleep && chilly && !socks.length && !s.some((i) => i.type === 'onesie')) m.push('Socks or booties');
+    if (!sleep && chilly && !socks.length && !s.some(hasFeet)) m.push('Socks or booties');
     return m;
   };
   const ideas = (picked.length ? picked : [[]]).map((s, k): Idea => {

@@ -91,7 +91,7 @@ export function ItemForm({ item, set: into, gear: asGear, switcher }: { item?: I
         <p role="status">{ai === 'done' ? `${item ? 'AI filled in the empty boxes it could.' : 'Drafted by AI.'} Check every detail before saving.${v.nz_size || blanket || gear ? '' : ' The size couldn’t be read, so please add it.'}` : ai === 'idle' || ai === 'busy' ? `This sends the photo to Google’s AI. ${item ? 'It only fills in empty boxes. To get a new description, clear the old one first.' : 'You can also type the details yourself.'}` : ai}</p></div>}
     </section>
     <Field label="Name"><input required maxLength={80} value={v.name} onChange={(e) => set('name')(e.target.value)} placeholder={gear ? 'Navy pram' : 'Strawberry bodysuit'} /></Field>
-    <Field label={gear ? 'What is it?' : 'Type'}><select required value={v.type} onChange={(e) => set('type')(e.target.value)}><option value="">{gear ? 'Choose one' : 'Choose a type'}</option>{Object.entries(TYPES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>
+    <Field label={gear ? 'What is it?' : 'Type'} hint={v.type === 'sleepsuit' ? 'No feet? Put “footless” in the name, so outfits remember socks.' : undefined}><select required value={v.type} onChange={(e) => set('type')(e.target.value)}><option value="">{gear ? 'Choose one' : 'Choose a type'}</option>{Object.entries(TYPES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>
     {gear ? <>
       <Field label="Brand (optional)"><input {...text('brand', 60)} /></Field>
       <Field label="Where it’s kept (optional)"><input {...text('storage_location', 80)} placeholder="Garage" /></Field>
