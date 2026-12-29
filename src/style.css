@@ -99,5 +99,5 @@ body{background:var(--cream) url(./assets/paint/paper.webp) 0 0/480px}
 .card.fit{background:none;box-shadow:none;border:0 solid transparent;border-image:url(./assets/paint/swash.webp) 60 fill/34px/6px stretch;border-radius:0;padding:16px 12px 24px}
 .acts .outline{padding:8px 6px}
 .cut-view .photo{background:none}
-.flip{display:flex;align-items:center;justify-content:center;gap:16px;margin:-6px 0 -8px;font-size:15px;font-weight:600;color:var(--soft)}.flip span{min-width:72px;text-align:center}.flip .next svg{transform:scaleX(-1)}.flip :disabled{opacity:.35}
+.spread{position:relative;padding:0 18px}.spread .gallery{margin:0;padding:0;border-radius:18px}.turn{position:absolute;top:50%;left:-16px;width:44px;height:88px;margin-top:-44px;padding:0;border:0;background:none;color:var(--berry);display:flex;align-items:center;justify-content:flex-start}.turn.next{left:auto;right:-16px;transform:scaleX(-1)}
 @media(prefers-reduced-motion:no-preference){.from-right,.from-left{animation:turn .22s ease-out}.from-left{--from:-36px}@keyframes turn{from{transform:translateX(var(--from,36px));opacity:.35}}}

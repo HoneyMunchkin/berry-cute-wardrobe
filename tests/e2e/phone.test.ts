@@ -99,20 +99,25 @@ it('goes back once after an edit, saved from the top or cancelled', async () => 
   await open(); await page.getByRole('button', { name: 'Cancel' }).click(); await here.waitFor(); await page.goBack(); await page.getByLabel(/Search/).first().waitFor(); expect(page.url()).toContain('#/clothes');
   await page.goto(url); await here.waitFor();
 });
-it('swipes between clothes in list order, and leaves the edges to the phone', async () => {
-  const home = page.url(), touch = await page.context().newCDPSession(page), title = () => page.locator('.bar h1').innerText();
+it('moves between clothes with the arrows, swipes left to edit and right to the list', async () => {
+  const home = page.url(), touch = await page.context().newCDPSession(page), title = () => page.locator('.bar h1').innerText(), named = (n: string) => page.getByRole('heading', { level: 1, name: n, exact: true }).waitFor();
   const swipe = async (x1: number, x2: number, y1 = 560, y2 = y1) => { await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x1, y: y1 }] }); for (let k = 1; k <= 6; k++) await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x1 + (x2 - x1) * k / 6, y: y1 + (y2 - y1) * k / 6 }] }); await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await page.waitForTimeout(400); };
+  const before = page.getByRole('button', { name: 'Item before' }), next = page.getByRole('button', { name: 'Next item' }), list = page.getByLabel(/Search/).first();
   await page.goto(`${SITE}#/clothes`); await page.locator('.grid .name').first().waitFor(); const order = await page.locator('.grid .name').allInnerTexts(); expect(order.length).toBeGreaterThan(2);
-  await page.locator('.grid a').first().click(); await page.getByText(`1 of ${order.length}`).waitFor(); await page.waitForTimeout(300); await shot('43-flip'); await fits(); expect(await title()).toBe(order[0]);
-  await swipe(80, 320); expect(await title()).toBe(order[0]);
-  await swipe(320, 80); expect(await title()).toBe(order[1]); await swipe(320, 80); expect(await title()).toBe(order[2]); await swipe(80, 320); expect(await title()).toBe(order[1]);
-  await swipe(8, 300); expect(await title()).toBe(order[1]); await swipe(384, 80); expect(await title()).toBe(order[1]); await swipe(250, 180, 600, 350); expect(await title()).toBe(order[1]);
+  await page.locator('.grid a').first().click(); await named(order[0]); expect(await before.count()).toBe(0);
+  await next.click(); await named(order[1]); await next.click(); await named(order[2]); await before.click(); await named(order[1]); await page.waitForFunction(() => (document.querySelector('.gallery img') as HTMLImageElement)?.naturalWidth > 0); await page.waitForTimeout(400); await shot('43-arrows'); await fits();
+  // The arrows sit beside the photo, not over it, and move with the page.
+  const box = async (l: typeof next) => (await l.boundingBox())!, y = (await box(next)).y; expect((await box(before)).x).toBeLessThan(4); expect((await box(next)).x + (await box(next)).width).toBeGreaterThan(386);
+  await page.evaluate(() => scrollTo(0, 100)); await page.waitForTimeout(100); expect(Math.round(y - (await box(next)).y)).toBe(100); await page.evaluate(() => scrollTo(0, 0));
+  // The edges belong to the phone, and scrolling up or down does nothing.
+  await swipe(8, 300); expect(await title()).toBe(order[1]); await swipe(384, 80); expect(await title()).toBe(order[1]); await swipe(250, 180, 500, 250); expect(await title()).toBe(order[1]);
   // With more than one photo, a swipe moves through the photos first.
   await page.evaluate(() => { scrollTo(0, 0); const g = document.querySelector('.gallery')!; g.append(g.children[0].cloneNode(true)); });
-  await swipe(320, 80, 300); await page.waitForTimeout(500); expect(await title()).toBe(order[1]); expect(await page.evaluate(() => document.querySelector('.gallery')!.scrollLeft)).toBeGreaterThan(100);
-  await swipe(320, 80, 300); expect(await title()).toBe(order[2]); await swipe(80, 320); expect(await title()).toBe(order[1]);
-  await page.locator('.flip').evaluate((e: Element) => e.scrollIntoView({ block: 'center' })); await shot('44-arrows'); await page.getByRole('button', { name: 'Item before' }).click(); await page.getByText(`1 of ${order.length}`).waitFor(); expect(await title()).toBe(order[0]);
-  await page.getByRole('button', { name: 'Next item' }).click(); await page.getByText(`2 of ${order.length}`).waitFor(); await page.goBack(); await page.getByLabel(/Search/).first().waitFor(); expect(page.url()).toContain('#/clothes');
+  await swipe(300, 80, 300); await page.waitForTimeout(500); expect(await title()).toBe(order[1]); expect(await page.evaluate(() => document.querySelector('.gallery')!.scrollLeft)).toBeGreaterThan(100);
+  await swipe(300, 80, 300); await named('Edit item'); await page.getByRole('button', { name: 'Cancel' }).click(); await named(order[1]);
+  await swipe(80, 320); await list.waitFor(); expect(page.url()).toContain('#/clothes');
+  // Opened from somewhere other than the list, a swipe right still goes to Clothes.
+  await page.goto(`${SITE}#/`); await page.goto(home); await page.getByRole('heading', { name: 'History' }).waitFor(); await swipe(80, 320); await list.waitFor(); expect(page.url()).toContain('#/clothes');
   await page.goto(home); await page.getByRole('heading', { name: 'History' }).waitFor();
 });
 it('changes status, undoes it, and moves an item to Past items and back', async () => {
