@@ -122,7 +122,7 @@ it('swaps, saves, notes what was worn and undoes it', async () => {
   await open({ feels: 16, high: 22, low: 11, uv: 9, rain: 0, wind: 22 }); await page.getByRole('button', { name: /^Another idea. Showing 1 of/ }).click(); await page.getByRole('button', { name: /^Another idea. Showing 2 of/ }).waitFor(); const before = await names();
   for (const gone of ['Swap item', /^Idea/]) expect(await page.getByRole('button', { name: gone }).count()).toBe(0);
   await page.locator('.fit .pieces button').first().click(); await shot('17-swap'); await page.locator('.sheet .pick-item').first().click(); const after = await names(); expect(after).not.toEqual(before);
-  await page.getByRole('button', { name: 'All dressed!' }).click(); await page.getByRole('button', { name: 'Wearing this today' }).waitFor(); expect(await names()).toEqual(after);
+  await page.getByRole('button', { name: 'Picked for today' }).click(); await page.getByRole('button', { name: 'Picked, tap to undo' }).waitFor(); expect(await names()).toEqual(after);
   await page.getByRole('button', { name: 'Save outfit' }).click(); await page.getByLabel('Name (optional)').fill('Park day'); await page.locator('.sheet').getByRole('button', { name: 'Save outfit' }).click(); await page.getByText('Outfit saved').waitFor();
   await page.goto(`${SITE}#/outfits`); await page.getByRole('heading', { name: 'Park day' }).waitFor(); await page.getByText('Worn lately').waitFor(); await shot('18-outfits', true); await fits();
   await page.goto(`${SITE}#/`); await page.getByText('Today’s outfit').waitFor();

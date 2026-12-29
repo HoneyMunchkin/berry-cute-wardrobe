@@ -1,4 +1,4 @@
-:root{--ink:#4A1A29;--soft:#5E3A45;--berry:#8C2440;--press:#A92B4A;--pink:#F6C3CD;--line:#F0D3D9;--edge:#B9738A;--cream:#FFFAF1;--sage:#EEF4E9;--leaf:#3F5A3C;--butter:#FCF0C4;--head:Grandstander,'Trebuchet MS',sans-serif}
+:root{--ink:#4A1A29;--soft:#5E3A45;--berry:#8C2440;--press:#A92B4A;--pink:#F6C3CD;--line:#F0D3D9;--edge:#B9738A;--cream:#FFF9F4;--sage:#FCEBE1;--leaf:#3F5A3C;--butter:#FCF0C4;--head:Grandstander,'Trebuchet MS',sans-serif}
 *{box-sizing:border-box}
 body{margin:0;background:var(--cream);color:var(--ink);font:400 16px/1.45 Figtree,'Trebuchet MS',sans-serif;-webkit-text-size-adjust:100%}
 h1,h2,p,dl,dd,ol,ul,fieldset{margin:0;padding:0;border:0}ol,ul{list-style:none}
@@ -80,12 +80,12 @@ input[type=date]{-webkit-appearance:none;appearance:none;display:block;width:100
 .tools{display:flex;justify-content:flex-end;gap:8px;margin-bottom:-10px}.check-in{margin:8px 6px 4px}.check-in[aria-pressed=true]{background:#fff;color:var(--berry);border:2px solid var(--press)}.hung .photo.none{border-style:solid;padding:6px}.hung small{font-size:13px;font-weight:600}
 /* Watercolour: painted washes, uneven edges, and pigment that gathers at the rim */
 body{background:var(--cream) url(./assets/paint/paper.webp) 0 0/480px}
-.berry{display:inline-block;flex:none;background:url(./assets/paint/berry.webp) center/contain no-repeat}.brand .berry{margin-left:4px}
-.paint{display:block;background:center/contain no-repeat}.cake-art{width:86px;height:92px;background-image:url(./assets/paint/cake.webp)}.pair-art{width:84px;height:86px;background-image:url(./assets/paint/pair.webp)}.jar-art{width:62px;height:76px;background-image:url(./assets/paint/jar.webp)}.peg-art{width:27px;height:41px;background-image:url(./assets/paint/peg.webp)}.empty .pair-art{width:116px;height:112px}
-.cake{position:absolute;z-index:1;right:14px;top:calc(100% + 12px);width:92px;height:99px;background:url(./assets/paint/cake.webp) center/contain no-repeat;pointer-events:none}
+.berry{display:inline-block;flex:none;background:url(./assets/paint/peg.webp) center/contain no-repeat}.brand .berry{margin-left:4px}
+.paint{display:block;background:center/contain no-repeat}.cake-art{width:86px;height:92px;background-image:url(./assets/paint/cake.webp)}.pair-art{width:80px;height:94px;background-image:url(./assets/paint/pair.webp)}.jar-art{width:76px;height:84px;background-image:url(./assets/paint/jar.webp)}.peg-art{width:28px;height:45px;background-image:url(./assets/paint/peg.webp)}.empty .pair-art{width:128px;height:150px}
+.corner{position:absolute;z-index:1;right:12px;top:calc(100% + 10px);pointer-events:none}.corner.jar-art{width:92px;height:101px}
 .weather{padding-right:104px}.tall{position:relative}.tall>.pair-art{position:absolute;left:10px;bottom:10px;transform:rotate(-8deg)}.tall>.jar-art{position:absolute;right:20px;bottom:12px;transform:rotate(5deg)}.app{position:relative;overflow-x:clip}
 .leaf{width:26px;height:18px;transform:translateX(-50%);background:url(./assets/paint/leaf.webp) center/contain no-repeat}.leaf.flip{transform:translateX(-50%) scaleY(-1)}.leaf.flower{width:24px;height:24px;background-image:url(./assets/paint/flower.webp)}
-.card,.ai,.cut-view{background:var(--sage) url(./assets/paint/wash-sage.webp) 0 0/420px;box-shadow:inset 0 0 0 1px rgba(110,143,103,.16),inset 0 0 14px rgba(110,143,103,.22)}
+.card,.ai,.cut-view{background:var(--sage) url(./assets/paint/wash-peach.webp) 0 0/420px;box-shadow:inset 0 0 0 1px rgba(214,140,110,.14),inset 0 0 14px rgba(224,150,120,.26)}
 .card{border-radius:30px 22px 34px 24px/24px 34px 22px 30px}
 .note{background:var(--butter) url(./assets/paint/wash-butter.webp) 0 0/320px;border-radius:20px 14px 22px 16px/14px 22px 16px 20px;box-shadow:inset 0 0 10px rgba(214,170,70,.28)}
 .primary,.dock .add{background:var(--press) url(./assets/paint/wash-berry.webp) 0 0/360px;box-shadow:inset 0 0 9px rgba(96,10,34,.5)}.primary{border-radius:22px 16px 24px 18px/18px 24px 16px 22px}.primary:active{background:var(--berry)}
@@ -96,3 +96,5 @@ body{background:var(--cream) url(./assets/paint/paper.webp) 0 0/480px}
 .dock{border-top:0;padding-top:16px}.dock::before{content:'';position:absolute;inset:0 0 auto;height:8px;background:url(./assets/paint/gingham.webp) 0 0/64px}
 .more{border-top:0}.more summary{min-height:48px}.more[open]>.tips{margin-bottom:0}
 .weather span{text-wrap:balance}
+.card.fit{background:none;box-shadow:none;border:0 solid transparent;border-image:url(./assets/paint/swash.webp) 60 fill/34px/6px stretch;border-radius:0;padding:16px 12px 24px}
+.acts .outline{padding:8px 6px}

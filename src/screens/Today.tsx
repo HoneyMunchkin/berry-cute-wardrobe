@@ -84,7 +84,7 @@ export function Today() {
       {pieces.length > 0 && <div className="tools"><button className="round" aria-label="Save outfit" onClick={() => setNaming(true)}><Icon name="save" size={22} /></button>
         {answer.ideas.length > 1 && <button className="round" aria-label={`Another idea. Showing ${(at % answer.ideas.length) + 1} of ${answer.ideas.length}`} onClick={() => { setAt(at + 1); setChanged(null); }}><Icon name="refresh" size={22} /></button>}</div>}
       {pieces.length > 0 && <WashingLine key={pieces.map((p) => p.item.id).join()} items={pieces.map((p, k) => ({ key: p.item.id, view: <button className={p.item.cut ? 'cut' : undefined} onClick={() => setSwap(k)} aria-label={`${p.item.name}. Swap or open`}><Photo path={p.item.cut ?? p.item.photo} alt="" none={p.item.name} />{p.item.photo && !photos.get(p.item.id)?.length && <small>{p.item.name}</small>}</button> }))} />}
-      {pieces.length > 0 && <button className="primary check-in" aria-pressed={!!sameWear} disabled={busy} onClick={wear}>{sameWear ? 'Wearing this today' : 'All dressed!'}</button>}
+      {pieces.length > 0 && <button className="primary check-in" aria-pressed={!!sameWear} disabled={busy} onClick={wear}>{sameWear ? 'Picked, tap to undo' : 'Picked for today'}</button>}
       {idea.missing.length > 0 && <div className="note"><b>{pieces.length ? 'Still needed' : 'Nothing here suits yet'}</b><ul>{idea.missing.map((m) => <li key={m}>{m}</li>)}</ul><p>Only clean clothes marked as fitting now are used.</p></div>}
       <p>{answer.why}{matched && ` Keeps ${matched.name} together.`}</p>
       <p className="hint">General guidance. <a href={SOURCES[answer.source].url} target="_blank" rel="noreferrer">{SOURCES[answer.source].label}</a></p>
