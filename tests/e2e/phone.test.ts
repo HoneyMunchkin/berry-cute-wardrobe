@@ -186,12 +186,11 @@ it('changes the weather town, and copes when the weather is down', async () => {
   expect(sql(`select latitude || ',' || longitude from public.settings s join public.household_members m using (household_id) where user_id = '${id}'`)).toBe('-41.27,173.28');
   sky = null; await page.goto('about:blank'); await page.goto(SITE); await page.getByText('Can’t get the weather').waitFor(); await page.getByRole('button', { name: 'Feels like outside: more' }).click(); expect((await names()).length).toBeGreaterThan(0); await shot('19-no-weather', true);
 });
-it('shows gaps, a duplicate warning and a wish list', async () => {
+it('shows gaps, and a duplicate warning', async () => {
   sky = { feels: 16, high: 22, low: 11, uv: 9, rain: 0, wind: 22 };
   await page.goto(`${SITE}#/next`); await page.getByRole('heading', { name: 'Size 00 compared with 000' }).waitFor(); await shot('20-gaps', true); await fits();
-  await page.getByRole('listitem').filter({ hasText: 'Bodysuit' }).getByRole('button', { name: 'Add to wish list' }).click(); await page.getByText('On the list').waitFor();
-  await page.goto(`${SITE}#/wishes`); await page.getByText('Size 00', { exact: true }).waitFor(); await page.getByLabel('What is it?').fill('Merino hat'); await page.getByRole('button', { name: 'Add to list' }).click(); await page.getByText('Merino hat').waitFor(); await shot('21-wishes', true); await fits();
-  await page.getByRole('listitem').filter({ hasText: 'Merino hat' }).getByRole('button', { name: 'Got it' }).click(); await page.getByRole('heading', { name: 'Got', exact: true }).waitFor();
+  // The wish list is gone from the app. Older entries still go through a backup.
+  expect(await page.getByText(/wish list/i).count()).toBe(0); sql(`insert into public.wishes (household_id, name, nz_size) select household_id, 'Merino hat', '00' from public.household_members where user_id = '${id}'`);
   await page.goto(`${SITE}#/add`); await page.getByLabel('Name', { exact: true }).fill('leggings'); await pick('Type').selectOption('bottoms'); await pick('NZ size').selectOption('_000'); await page.getByText('You may already have this').waitFor(); await shot('22-duplicate', true);
 });
 it('adds a set from one photo, with AI drafts for every piece', async () => {
