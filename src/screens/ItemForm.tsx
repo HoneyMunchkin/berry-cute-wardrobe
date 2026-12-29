@@ -23,7 +23,7 @@ export function ItemForm({ item, set: into, switcher }: { item?: Item; set?: str
   // A new piece for a set starts with what its other pieces have in common.
   const mate = into ? items.find((i) => i.set_id === into) : undefined;
   const shared = into && sets.some((s) => s.id === into) ? { set_id: into, ...(mate && { child_id: mate.child_id, nz_size: mate.nz_size, label_size: mate.label_size, brand: mate.brand, colours: mate.colours, pattern: mate.pattern, seasons: mate.seasons, source: mate.source, giver: mate.giver }) } : {};
-  const [v, setV] = useState<ItemFields>(() => item ? Object.fromEntries(FIELDS.map((k) => [k, item[k]])) as ItemFields : { ...BLANK, child_id: child?.id ?? null, ...shared });
+  const [v, setV] = useState<ItemFields>(() => item ? Object.fromEntries(FIELDS.map((k) => [k, k === 'fit' ? item.fit ?? 'fits_now' : item[k]])) as ItemFields : { ...BLANK, child_id: child?.id ?? null, ...shared });
   const [ai, setAi] = useState<'idle' | 'busy' | 'done' | string>('idle');
   const [error, setError] = useState(''), [busy, setBusy] = useState(false);
   const id = useRef(item?.id ?? crypto.randomUUID()), created = useRef(!!item);
@@ -33,7 +33,7 @@ export function ItemForm({ item, set: into, switcher }: { item?: Item; set?: str
   const cut = useCutout(main, kept[0] ? !!kept[0].cutout : true), cutPath = useRef<{ file: Blob; path: string } | null>(null);
   const set = <K extends keyof ItemFields>(k: K) => (x: ItemFields[K]) => setV((o) => ({ ...o, [k]: x }));
   const text = (k: 'description' | 'label_size' | 'fabric' | 'giver' | 'storage_location' | 'brand', max: number) => ({ value: v[k] ?? '', maxLength: max, onChange: (e: { target: { value: string } }) => set(k)(e.target.value) });
-  const number = (k: 'tog' | 'cost' | 'room_min' | 'room_max') => ({ type: 'number', inputMode: 'decimal' as const, min: 0, value: v[k] ?? '', onChange: (e: { target: { value: string } }) => set(k)(e.target.value === '' ? null : Number(e.target.value)) });
+  const number = (k: 'tog' | 'room_min' | 'room_max') => ({ type: 'number', inputMode: 'decimal' as const, min: 0, value: v[k] ?? '', onChange: (e: { target: { value: string } }) => set(k)(e.target.value === '' ? null : Number(e.target.value)) });
 
   const draft = async () => {
     setAi('busy');
@@ -95,7 +95,7 @@ export function ItemForm({ item, set: into, switcher }: { item?: Item; set?: str
     {v.type === 'sleep_bag' && <><div className="two"><Field label="Room from (°C)"><input {...number('room_min')} max={40} step={1} /></Field><Field label="Room to (°C)"><input {...number('room_max')} min={v.room_min ?? 0} max={40} step={1} /></Field></div>
       <p className="hint">Copy the room temperatures from the bag’s own label or guide. The app uses these to choose a bag, and never works them out from the TOG.</p></>}
     <Field label="Description"><textarea rows={3} {...text('description', 400)} /></Field>
-    <div className="two"><Select label="Fit" value={v.fit} options={O.FIT} onChange={set('fit')} /><Select label="Warmth" value={v.warmth} options={O.WARMTH} onChange={set('warmth')} /></div>
+    <div className="two"><Select label="Fit" blank={null} value={v.fit} options={O.FIT} onChange={set('fit')} /><Select label="Warmth" value={v.warmth} options={O.WARMTH} onChange={set('warmth')} /></div>
     <Chips label="Colour" options={O.COLOUR} value={v.colours} onChange={set('colours')} />
     <Check label="Has cords, ribbons, ties or loose ends" checked={v.has_cords} onChange={set('has_cords')} />
     <Check label="Bulky or padded" checked={v.is_bulky} onChange={set('is_bulky')} />
@@ -105,7 +105,6 @@ export function ItemForm({ item, set: into, switcher }: { item?: Item; set?: str
       <Field label="Fabric"><input {...text('fabric', 80)} placeholder="As written on the label" /></Field>
       <div className="two"><Field label="Brand"><input {...text('brand', 60)} /></Field><Select label="Condition" value={v.condition} options={O.CONDITION} onChange={set('condition')} /></div>
       <div className="two"><Select label="Where from" value={v.source} options={O.SOURCE} onChange={set('source')} /><Field label="Who from"><input {...text('giver', 80)} /></Field></div>
-      <div className="two"><Field label="Cost ($)"><input {...number('cost')} step={0.01} max={99999} /></Field><Field label="How many"><input type="number" inputMode="numeric" min={1} max={99} required value={v.quantity || ''} onChange={(e) => set('quantity')(Number(e.target.value))} /></Field></div>
       <Field label="Kept in"><input {...text('storage_location', 80)} placeholder="Top drawer" /></Field>
       {children.length > 0 && <Select label="For" value={v.child_id} options={Object.fromEntries(children.map((c) => [c.id, c.nickname]))} blank="Anyone" onChange={set('child_id')} />}
       <Check label="Favourite" checked={v.favourite} onChange={set('favourite')} /><Check label="Keepsake" checked={v.keepsake} onChange={set('keepsake')} />

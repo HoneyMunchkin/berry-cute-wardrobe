@@ -54,8 +54,8 @@ export const Top = ({ title, action }: { title: string; action?: ReactNode }) =>
 export function Field({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
   return <label className="field"><span className="label">{label}</span>{children}{hint && <span className="hint">{hint}</span>}</label>;
 }
-export const Select = ({ label, hint, value, options, blank = 'Not set', onChange }: { label: string; hint?: ReactNode; value: string | null; options: Record<string, string>; blank?: string; onChange: (v: string | null) => void }) =>
-  <Field label={label} hint={hint}><select value={value ?? ''} onChange={(e) => onChange(e.target.value || null)}><option value="">{blank}</option>
+export const Select = ({ label, hint, value, options, blank = 'Not set', onChange }: { label: string; hint?: ReactNode; value: string | null; options: Record<string, string>; blank?: string | null; onChange: (v: string | null) => void }) =>
+  <Field label={label} hint={hint}><select value={value ?? ''} onChange={(e) => onChange(e.target.value || null)}>{blank !== null && <option value="">{blank}</option>}
     {Object.entries(options).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>;
 
 export function Chips({ label, options, value, onChange }: { label: string; options: Record<string, string>; value: string[]; onChange: (v: string[]) => void }) {

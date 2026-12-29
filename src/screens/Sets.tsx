@@ -67,7 +67,7 @@ export function SetForm({ switcher }: { switcher: ReactNode }) {
         <Field label="Type"><select required value={p.type} onChange={(e) => change(p.id, { type: e.target.value })}><option value="">Choose a type</option>{Object.entries(O.TYPE).map(([t, l]) => <option key={t} value={t}>{l}</option>)}</select></Field>
         <Field label="Name (optional)"><input maxLength={80} value={p.name} onChange={(e) => change(p.id, { name: e.target.value })} placeholder={called({ ...p, name: '' }) || 'Bunny set top'} /></Field>
         <Field label="Description"><textarea rows={2} maxLength={400} value={p.description} onChange={(e) => change(p.id, { description: e.target.value })} /></Field>
-        <div className="two"><Select label="Fit" value={p.fit} options={O.FIT} onChange={(x) => change(p.id, { fit: x })} /><Select label="Warmth" value={p.warmth} options={O.WARMTH} onChange={(x) => change(p.id, { warmth: x })} /></div>
+        <div className="two"><Select label="Fit" blank={null} value={p.fit} options={O.FIT} onChange={(x) => change(p.id, { fit: x })} /><Select label="Warmth" value={p.warmth} options={O.WARMTH} onChange={(x) => change(p.id, { warmth: x })} /></div>
         <Check label="Has cords, ribbons, ties or loose ends" checked={p.has_cords} onChange={(x) => change(p.id, { has_cords: x })} /><Check label="Bulky or padded" checked={p.is_bulky} onChange={(x) => change(p.id, { is_bulky: x })} />
         {p.type === 'sleep_bag' && <p className="hint">After saving, open the sleep bag and copy in its TOG and room temperatures.</p>}
         {parts.length > 2 && <button type="button" className="link start" onClick={() => setParts(parts.filter((x) => x !== p))}>Remove piece {k + 1}</button>}</fieldset>)}
