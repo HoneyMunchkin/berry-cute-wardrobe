@@ -43,5 +43,5 @@ export function picture(w: Weather): 'storm' | 'snow' | 'rain' | 'wind' | 'fog' 
   if (c === 3) return 'cloud';
   return c === 2 ? (w.night ? 'mooncloud' : 'suncloud') : w.night ? 'moon' : 'sun';
 }
-const FIRST: Partial<Record<ReturnType<typeof picture>, string>> = { storm: 'Thunder about', snow: 'Snow about', rain: 'Rain about', fog: 'Foggy' };
+const FIRST: Partial<Record<ReturnType<typeof picture>, string>> = { storm: 'Thunder about', snow: 'Snow about', rain: 'Rain about', fog: 'Foggy', cloud: 'Dry and cloudy', suncloud: 'Dry with some cloud', mooncloud: 'Dry with some cloud' };
 export const sky = (w: Weather) => [FIRST[picture(w)] ?? 'Dry', w.wind >= 40 ? 'very windy' : w.wind >= 20 ? 'breezy' : 'light wind', `UV ${w.uv}`].join(', ');

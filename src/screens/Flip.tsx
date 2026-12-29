@@ -9,7 +9,7 @@ let listed: string[] = [];
 export const remember = (ids: string[]) => { listed = ids; };
 
 let came = 0;
-const EDGE = 32, FAR = 60;
+const EDGE = 32, FAR = 45;
 
 /** Arrows go to the item before or after. Swiping left opens the edit page, and swiping right goes back to the list. */
 export function Flip({ item }: { item: Item }) {
@@ -27,8 +27,8 @@ export function Flip({ item }: { item: Item }) {
     let from: { x: number; y: number; left: boolean; right: boolean } | null = null;
     const start = (e: TouchEvent) => {
       const t = e.touches[0], on = e.target as Element; from = null;
-      // The screen edges belong to the phone's own back swipe.
-      if (e.touches.length > 1 || t.clientX < EDGE || t.clientX > innerWidth - EDGE || on.closest('dialog,.dock,.toast,input,select,textarea')) return;
+      // The left edge belongs to the phone's own back swipe. A swipe to the left often starts at the right edge, so that one counts.
+      if (e.touches.length > 1 || t.clientX < EDGE || on.closest('dialog,.dock,.toast,input,select,textarea')) return;
       // Several photos scroll sideways first. Past the first or last one, the swipe leaves the page.
       const g = on.closest('.gallery'), spare = g ? g.scrollWidth - g.clientWidth : 0;
       from = { x: t.clientX, y: t.clientY, left: !g || g.scrollLeft >= spare - 2, right: !g || g.scrollLeft <= 2 };
@@ -36,7 +36,7 @@ export function Flip({ item }: { item: Item }) {
     const end = (e: TouchEvent) => {
       if (!from) return;
       const t = e.changedTouches[0], x = t.clientX - from.x, y = t.clientY - from.y, was = from; from = null;
-      if (Math.abs(x) < FAR || Math.abs(x) < 2 * Math.abs(y)) return;
+      if (Math.abs(x) < FAR || Math.abs(x) < 1.3 * Math.abs(y)) return;
       if (x < 0 && was.left) edit(item.id); else if (x > 0 && was.right) leave();
     };
     const stop = () => { from = null; };

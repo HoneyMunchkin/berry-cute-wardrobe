@@ -13,11 +13,12 @@ import { ItemPage } from './screens/ItemPage';
 import { Authenticator, Login, NoHousehold } from './screens/Login';
 import { Outfits, PlacePage } from './screens/Outfits';
 import { SetForm, SetPage, Sets } from './screens/Sets';
+import { afterKeyboard } from './lib/keyboard';
 import { Icon, today } from './ui';
 
 function useRoute() {
   const [hash, set] = useState(location.hash);
-  useEffect(() => { const f = (e: HashChangeEvent) => { places.set(new URL(e.oldURL).hash, scrollY); set(location.hash); scrollTo(0, 0); }; addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
+  useEffect(() => { const f = (e: HashChangeEvent) => { places.set(new URL(e.oldURL).hash, scrollY); afterKeyboard(() => { set(location.hash); scrollTo(0, 0); }); }; addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
   const [path, query] = (hash.slice(1) || '/').split('?');
   return { parts: path.split('/').filter(Boolean), query: new URLSearchParams(query), hash };
 }

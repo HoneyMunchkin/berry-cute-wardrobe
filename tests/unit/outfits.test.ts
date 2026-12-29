@@ -107,7 +107,7 @@ it('knows a sleepsuit covers the feet and a onesie does not', () => {
   for (const [type, ok] of [['romper', false], ['sleepsuit', true], ['onesie', true]] as [string, boolean][]) expect(allowed(it_('Suit', type), 'sleep')).toBe(ok);
 });
 it('picks a picture that agrees with the words', () => {
-  for (const [o, p, w] of [[{ code: 0 }, 'sun', 'Dry'], [{ code: 2 }, 'suncloud', 'Dry'], [{ code: 3 }, 'cloud', 'Dry'], [{ code: 0, night: true }, 'moon', 'Dry'], [{ code: 2, night: true }, 'mooncloud', 'Dry'], [{ code: 1, wind: 45 }, 'wind', 'Dry, very windy'],
+  for (const [o, p, w] of [[{ code: 0 }, 'sun', 'Dry, '], [{ code: 2 }, 'suncloud', 'Dry with some cloud'], [{ code: 3 }, 'cloud', 'Dry and cloudy'], [{ code: 0, night: true }, 'moon', 'Dry'], [{ code: 2, night: true }, 'mooncloud', 'Dry'], [{ code: 1, wind: 45 }, 'wind', 'Dry, very windy'],
     [{ code: 45 }, 'fog', 'Foggy'], [{ code: 0, rain: true }, 'rain', 'Rain about'], [{ code: 61 }, 'rain', 'Rain about'], [{ code: 81, night: true }, 'rain', 'Rain about'], [{ code: 73, rain: true }, 'snow', 'Snow about'], [{ code: 86 }, 'snow', 'Snow about'], [{ code: 95, rain: true, wind: 60 }, 'storm', 'Thunder about']] as [Partial<Weather>, string, string][]) {
     expect(picture(sky(o))).toBe(p); expect(words(sky(o))).toMatch(new RegExp('^' + w)); }
 });

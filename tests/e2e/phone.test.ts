@@ -131,8 +131,8 @@ it('moves between clothes with the arrows, swipes left to edit and right to the 
   // The arrows sit beside the photo, not over it, and move with the page.
   const box = async (l: typeof next) => (await l.boundingBox())!, y = (await box(next)).y; expect((await box(before)).x).toBeLessThan(4); expect((await box(next)).x + (await box(next)).width).toBeGreaterThan(386);
   await page.evaluate(() => scrollTo(0, 100)); await page.waitForTimeout(100); expect(Math.round(y - (await box(next)).y)).toBe(100); await page.evaluate(() => scrollTo(0, 0));
-  // The edges belong to the phone, and scrolling up or down does nothing.
-  await swipe(8, 300); expect(await title()).toBe(order[1]); await swipe(384, 80); expect(await title()).toBe(order[1]); await swipe(250, 180, 500, 250); expect(await title()).toBe(order[1]);
+  // The left edge belongs to the phone, and scrolling up or down does nothing.
+  await swipe(8, 300); expect(await title()).toBe(order[1]); await swipe(384, 200, 560, 640); await named('Edit item'); await page.getByRole('button', { name: 'Cancel' }).click(); await named(order[1]); await swipe(250, 180, 500, 250); expect(await title()).toBe(order[1]);
   // With more than one photo, a swipe moves through the photos first.
   await page.evaluate(() => { scrollTo(0, 0); const g = document.querySelector('.gallery')!; g.append(g.children[0].cloneNode(true)); });
   await swipe(300, 80, 300); await page.waitForTimeout(500); expect(await title()).toBe(order[1]); expect(await page.evaluate(() => document.querySelector('.gallery')!.scrollLeft)).toBeGreaterThan(100);
@@ -232,6 +232,16 @@ it('changes the picture beside the weather', async () => {
     await page.waitForTimeout(150); await page.screenshot({ path: `${SHOTS}/w-${name}.png`, clip: { x: 0, y: 0, width: 390, height: 300 } }); await fits();
   }
   await open(was);
+});
+it('puts the keyboard away before a page changes, so the bottom bar stays put', async () => {
+  const typing = () => page.evaluate(() => document.activeElement?.matches('input,textarea') ?? false), keyboard = (h: number | null) => page.evaluate((h: number | null) => { Object.defineProperty(visualViewport, 'height', { configurable: true, get: () => h ?? innerHeight }); visualViewport!.dispatchEvent(new Event('resize')); }, h);
+  await page.goto(`${SITE}#/clothes`); await page.locator('.grid a').first().click(); await page.getByRole('button', { name: 'Edit details' }).click(); const name = page.getByLabel('Name', { exact: true });
+  // Held on the form until the keyboard has gone, then moves on.
+  await name.focus(); await keyboard(400); await page.evaluate(() => history.back()); await page.waitForTimeout(250); expect(await typing()).toBe(false); expect(await name.count()).toBe(1); await keyboard(null); await page.getByRole('heading', { name: 'History' }).waitFor({ timeout: 300 });
+  // Moves on anyway if the phone never says so.
+  await page.getByRole('button', { name: 'Edit details' }).click(); await name.focus(); await keyboard(400); await page.evaluate(() => history.back()); await page.getByRole('heading', { name: 'History' }).waitFor({ timeout: 2000 }); await keyboard(null);
+  await page.getByRole('button', { name: 'Edit details' }).click(); await name.focus(); expect(await typing()).toBe(true); await page.getByRole('button', { name: 'Save', exact: true }).click(); expect(await typing()).toBe(false); await page.getByRole('heading', { name: 'History' }).waitFor();
+  const dock = (await page.locator('.dock').boundingBox())!; expect(Math.round(dock.y + dock.height)).toBe(await page.evaluate(() => innerHeight));
 });
 it('offers romper, sleepsuit and onesie, and says which has feet', async () => {
   await page.goto(`${SITE}#/clothes`); await page.locator('.grid a').filter({ hasText: 'Cotton sleepsuit' }).click(); await page.getByRole('heading', { name: 'History' }).waitFor(); await page.getByRole('button', { name: 'Edit details' }).click();
