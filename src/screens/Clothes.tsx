@@ -3,6 +3,7 @@ import { countFilters, MARKS, matches, NO_FILTERS, type Filters } from '../lib/f
 import * as O from '../lib/options';
 import { setStatus, useStore } from '../lib/store';
 import type { Item } from '../lib/types';
+import { remember } from './Flip';
 import { Chips, go, Icon, Photo, Sheet, today, Top } from '../ui';
 
 // Remembers filters and place, so coming back from an item doesn't start again. In memory only.
@@ -20,6 +21,7 @@ export function Clothes({ past, query }: { past?: boolean; query: URLSearchParam
     return start;
   });
   useEffect(() => { memory.set(here, f); }, [f, here]);
+  useEffect(() => { remember(shown.map((i) => i.id)); });
   useLayoutEffect(() => { scrollTo(0, places.get(here) ?? 0); }, [here]);
   const [open, setOpen] = useState(false);
   const pool = useMemo(() => items.filter((i) => O.isPast(i.status) === !!past && (!child || !i.child_id || i.child_id === child.id)), [items, past, child]);

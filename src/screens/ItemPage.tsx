@@ -4,6 +4,7 @@ import { niceDate } from '../lib/sizes';
 import { setStatus, useStore } from '../lib/store';
 import { db } from '../lib/supabase';
 import type { Item, ItemEvent } from '../lib/types';
+import { Flip, slide } from './Flip';
 import { SetLink } from './Sets';
 import { Field, edit, go, Icon, Photo, Select, Sheet, today, Top } from '../ui';
 
@@ -11,6 +12,7 @@ const list = (v: string[], o: Record<string, string>) => v.map((x) => o[x]).join
 
 export function ItemPage({ item }: { item: Item }) {
   const { photos, sets, putItem, say, children, reload } = useStore();
+  const [way] = useState(slide);
   const [open, setOpen] = useState(false), [events, setEvents] = useState<ItemEvent[]>([]);
   const [status, pick] = useState(item.status), [date, setDate] = useState(today()), [note, setNote] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false);
   useEffect(() => { void db.from('item_events').select('id,kind,from_status,to_status,event_date,note').eq('item_id', item.id).order('id', { ascending: false }).then(({ data }) => setEvents(data ?? [])); }, [item]);
@@ -39,10 +41,11 @@ export function ItemPage({ item }: { item: Item }) {
     ['Where from', [item.source && O.SOURCE[item.source], item.giver].filter(Boolean).join(', ')], ['Cost', item.cost !== null && `$${Number(item.cost).toFixed(2)}`], ['How many', item.quantity > 1 && String(item.quantity)],
     ['For', children.length > 1 && (children.find((c) => c.id === item.child_id)?.nickname ?? 'Anyone')], ['Keepsake', item.keepsake && 'Yes']];
   return <><Top title={item.name} action={<button className="round" aria-label="Favourite" aria-pressed={item.favourite} onClick={favourite}><Icon name="heart" fill={item.favourite} /></button>} />
-    <main>
+    <main className={way}>
       {pics.length > 0 ? <div className="gallery" tabIndex={0} role="group" aria-label="Photos">{pics.map((p, i) => <Photo key={p.id} path={p.path} alt={`${item.name}, photo ${i + 1}`} />)}</div>
         : ours.length > 0 ? <div><div className="gallery" tabIndex={0} role="group" aria-label="Photos of the set">{ours.map((p, i) => <Photo key={p} path={p} alt={`The whole set, photo ${i + 1}`} />)}</div><p className="hint">Photo of the whole set. <a href={`#/edit/${item.id}`} onClick={(e) => { e.preventDefault(); edit(item.id); }}>Add one of just this piece</a></p></div>
         : <button className="photo none wide" onClick={() => edit(item.id)}><Icon name="camera" size={32} />Add a photo</button>}
+      <Flip item={item} />
       <section><div className="lead"><span className="sizetag">{item.nz_size ?? '?'}</span><div><b>{item.nz_size ? `Size ${item.nz_size}` : 'No size yet'}</b><span>{O.STATUS[item.status]} since {niceDate(item.status_date)}{item.status_note && `. ${item.status_note}`}</span></div></div>
         {item.description && <p>{item.description}</p>}
         {item.has_cords && <p className="note">Has cords, ribbons, ties or loose ends. Plunket says no cords or ties around a baby’s neck, and to check for loose threads. General guidance. <a href="https://www.plunket.org.nz/caring-for-your-child/hygiene-and-daily-care/clothing/" target="_blank" rel="noreferrer">See Plunket on clothing</a></p>}

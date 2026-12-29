@@ -99,6 +99,22 @@ it('goes back once after an edit, saved from the top or cancelled', async () => 
   await open(); await page.getByRole('button', { name: 'Cancel' }).click(); await here.waitFor(); await page.goBack(); await page.getByLabel(/Search/).first().waitFor(); expect(page.url()).toContain('#/clothes');
   await page.goto(url); await here.waitFor();
 });
+it('swipes between clothes in list order, and leaves the edges to the phone', async () => {
+  const home = page.url(), touch = await page.context().newCDPSession(page), title = () => page.locator('.bar h1').innerText();
+  const swipe = async (x1: number, x2: number, y1 = 560, y2 = y1) => { await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x1, y: y1 }] }); for (let k = 1; k <= 6; k++) await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x1 + (x2 - x1) * k / 6, y: y1 + (y2 - y1) * k / 6 }] }); await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await page.waitForTimeout(400); };
+  await page.goto(`${SITE}#/clothes`); await page.locator('.grid .name').first().waitFor(); const order = await page.locator('.grid .name').allInnerTexts(); expect(order.length).toBeGreaterThan(2);
+  await page.locator('.grid a').first().click(); await page.getByText(`1 of ${order.length}`).waitFor(); await page.waitForTimeout(300); await shot('43-flip'); await fits(); expect(await title()).toBe(order[0]);
+  await swipe(80, 320); expect(await title()).toBe(order[0]);
+  await swipe(320, 80); expect(await title()).toBe(order[1]); await swipe(320, 80); expect(await title()).toBe(order[2]); await swipe(80, 320); expect(await title()).toBe(order[1]);
+  await swipe(8, 300); expect(await title()).toBe(order[1]); await swipe(384, 80); expect(await title()).toBe(order[1]); await swipe(250, 180, 600, 350); expect(await title()).toBe(order[1]);
+  // With more than one photo, a swipe moves through the photos first.
+  await page.evaluate(() => { scrollTo(0, 0); const g = document.querySelector('.gallery')!; g.append(g.children[0].cloneNode(true)); });
+  await swipe(320, 80, 300); await page.waitForTimeout(500); expect(await title()).toBe(order[1]); expect(await page.evaluate(() => document.querySelector('.gallery')!.scrollLeft)).toBeGreaterThan(100);
+  await swipe(320, 80, 300); expect(await title()).toBe(order[2]); await swipe(80, 320); expect(await title()).toBe(order[1]);
+  await page.locator('.flip').evaluate((e: Element) => e.scrollIntoView({ block: 'center' })); await shot('44-arrows'); await page.getByRole('button', { name: 'Item before' }).click(); await page.getByText(`1 of ${order.length}`).waitFor(); expect(await title()).toBe(order[0]);
+  await page.getByRole('button', { name: 'Next item' }).click(); await page.getByText(`2 of ${order.length}`).waitFor(); await page.goBack(); await page.getByLabel(/Search/).first().waitFor(); expect(page.url()).toContain('#/clothes');
+  await page.goto(home); await page.getByRole('heading', { name: 'History' }).waitFor();
+});
 it('changes status, undoes it, and moves an item to Past items and back', async () => {
   await page.getByRole('button', { name: 'Put in the wash' }).click(); await page.getByRole('button', { name: 'Undo' }).click(); await page.getByRole('button', { name: 'Put in the wash' }).waitFor();
   await page.getByRole('button', { name: 'Change status' }).click(); await pick('Status').selectOption('given_away'); await page.getByLabel('Note (optional)').fill('Cousin'); await shot('07-status');
