@@ -8,7 +8,9 @@ import { CHRISTCHURCH, getWeather, sky, type Weather } from '../lib/weather';
 import { WashingLine } from './WashingLine';
 import { Field, go, Photo, Sheet, today } from '../ui';
 
-export const WHERE: Record<Where, string> = { indoors: 'Indoors', outdoors: 'Outdoors', car: 'Car', sleep: 'Sleep' };
+export const WHERE: Record<Where, string> = { indoors: 'Indoors', outdoors: 'Outdoors', daycare: 'Daycare', car: 'Car', sleep: 'Sleep' };
+// Car is no longer a choice, only a reminder on bulky clothes. Its label stays for outfits saved earlier.
+const PLACES: Where[] = ['indoors', 'outdoors', 'daycare', 'sleep'];
 const SLOT = { torso: 'Clothes', legs: 'Bottoms', feet: 'Feet', head: 'Hat', hands: 'Hands', bag: 'Sleep bag' };
 const Link = ({ tip }: { tip: Tip }) => tip.source ? <> <a href={SOURCES[tip.source].url} target="_blank" rel="noreferrer">{SOURCES[tip.source].label}</a></> : null;
 
@@ -38,7 +40,7 @@ export function Today() {
   const q: Ask = useMemo(() => {
     const since = new Date(); since.setDate(since.getDate() - 2);
     const lately = new Set(wears.filter((w) => !w.undone_at && w.worn_on >= today(since) && w.worn_on < today()).map((w) => w.outfit_id));
-    return { where, feels, weather: where === 'outdoors' ? weather : null, yours, months, nickname: child?.nickname ?? 'your baby', items: items.filter((i) => !i.child_id || i.child_id === child?.id),
+    return { where, feels, weather: where === 'outdoors' || where === 'daycare' ? weather : null, yours, months, nickname: child?.nickname ?? 'your baby', items: items.filter((i) => !i.child_id || i.child_id === child?.id),
       recent: new Set(outfitItems.filter((o) => lately.has(o.outfit_id)).map((o) => o.item_id)) };
   }, [where, feels, weather, yours, months, child, items, wears, outfitItems]);
   const answer = useMemo(() => suggest(q), [q]);
@@ -75,7 +77,7 @@ export function Today() {
       : <><b>{state === 'loading' ? `Checking the weather in ${place.place_name}…` : 'Can’t get the weather'}</b>{state === 'failed' && <span>Set the outside temperature yourself below.</span>}</>}</a>
     {state === 'failed' && <button className="link start" onClick={() => setAgain(again + 1)}>Try the weather again</button>}
     <h2 id="outfit">Today’s outfit</h2>
-    <div className="where" role="group" aria-label="Where are you going?">{(Object.keys(WHERE) as Where[]).map((k) => <button key={k} aria-pressed={k === where} onClick={() => setWhere(k)}>{WHERE[k]}</button>)}</div>
+    <div className="where" role="group" aria-label="Where are you going?">{PLACES.map((k) => <button key={k} aria-pressed={k === where} onClick={() => setWhere(k)}>{WHERE[k]}</button>)}</div>
     {inside ? <Stepper label={where === 'sleep' ? 'Bedroom' : 'Room'} value={room} unit="°" min={8} max={35} onChange={(v) => { setRoom(v); localStorage.setItem('bcw.room', String(v)); }} />
       : !weather && <Stepper label="Feels like outside" value={manual} unit="°" min={-10} max={42} onChange={setManual} />}
     <Stepper label={where === 'sleep' ? 'Layers you’d wear to bed' : 'Layers you’d wear'} value={yours} unit="" min={1} max={4} onChange={(v) => setMine({ ...mine, [spot]: v })} />
@@ -85,7 +87,7 @@ export function Today() {
       <p>{answer.why}{matched && ` Keeps ${matched.name} together.`}</p>
       <p className="hint">General guidance. <a href={SOURCES[answer.source].url} target="_blank" rel="noreferrer">{SOURCES[answer.source].label}</a></p>
     </div>
-    {warnings(pieces).map((t) => <p className="note" key={t.text}>{t.text}<Link tip={t} /></p>)}
+    {warnings(pieces, where).map((t) => <p className="note" key={t.text}>{t.text}<Link tip={t} /></p>)}
     {pieces.length > 0 && <><button className="primary" disabled={busy} onClick={wear}>{sameWear ? 'Worn today. Tap to undo' : 'Wore this today'}</button>
       <div className="trio"><button className="outline" onClick={() => setSwap(0)}>Swap item</button><button className="outline" onClick={() => setNaming(true)}>Save outfit</button>
         <button className="outline" disabled={answer.ideas.length < 2} onClick={() => { setAt(at + 1); setChanged(null); }}>{answer.ideas.length < 2 ? 'Only idea' : `Idea ${(at % answer.ideas.length) + 1} of ${answer.ideas.length}`}</button></div></>}

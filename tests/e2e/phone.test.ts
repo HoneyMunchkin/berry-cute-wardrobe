@@ -98,7 +98,7 @@ it('browses, searches and filters, and keeps the filter after opening an item', 
   await page.getByLabel('Search clothes').fill('knitted'); await page.getByText('1 of 5 items').waitFor();
   await page.goto(`${SITE}#/`); await page.getByText('nearly outgrown').waitFor(); await shot('11-home', true); await fits();
 });
-it('suggests outfits: mild, hot, cold and wet, car and newborn sleep', async () => {
+it('suggests outfits: mild, hot, cold and wet, daycare and newborn sleep', async () => {
   sql(`insert into public.items (household_id, name, type, warmth, tog, room_min, room_max, fit, nz_size, colours)
     select household_id, x.* from public.household_members, (values
     ('Cream bodysuit','bodysuit','light',null::numeric,null::smallint,null::smallint,'fits_now','000',array['cream']), ('Stripe bodysuit','bodysuit','light',null,null,null,'fits_now','000',array['blue']), ('Merino cardigan','top','medium',null,null,null,'fits_now','000',array['grey']),
@@ -107,9 +107,10 @@ it('suggests outfits: mild, hot, cold and wet, car and newborn sleep', async () 
   await open(); await fits(); await shot('13-mild', true); expect((await names()).length).toBeGreaterThanOrEqual(2);
   await page.getByRole('button', { name: 'Sleep' }).click(); expect(await names()).toEqual(['Cotton sleepsuit', 'Light sleep bag']); await shot('14-sleep', true);
   await page.getByRole('button', { name: 'Bedroom: more' }).click({ clickCount: 5 }); await page.getByText('Chosen for a 25° bedroom').waitFor(); expect(await names()).not.toContain('Light sleep bag');
-  await page.getByRole('button', { name: 'Car' }).click(); expect(await names()).not.toContain('Rain suit');
+  expect(await page.getByRole('button', { name: 'Car', exact: true }).count()).toBe(0);
+  await page.getByRole('button', { name: 'Daycare' }).click(); await page.getByText('Plain and well-worn clothes come first').waitFor(); await page.waitForTimeout(1500); await shot('30-daycare', true); await fits();
   await open({ feels: 29, high: 31, low: 17, uv: 11, rain: 0, wind: 8 }); await shot('15-hot', true); expect(await names()).toHaveLength(2); expect(await names()).toContain('Gingham sunhat');
-  await open({ feels: 4, high: 8, low: 1, uv: 1, rain: 90, wind: 45 }); await page.waitForTimeout(1500); await page.locator('.fit').screenshot({ path: `${SHOTS}/29-line.png` }); await shot('16-cold-wet', true); expect(await names()).toEqual(expect.arrayContaining(['Rain suit', 'Wool beanie'])); expect(await names()).not.toContain('Gingham sunhat'); await fits();
+  await open({ feels: 4, high: 8, low: 1, uv: 1, rain: 90, wind: 45 }); await page.getByText('Going in the car? Take off Rain suit').waitFor(); await page.waitForTimeout(1500); await page.locator('.fit').screenshot({ path: `${SHOTS}/29-line.png` }); await shot('16-cold-wet', true); expect(await names()).toEqual(expect.arrayContaining(['Rain suit', 'Wool beanie'])); expect(await names()).not.toContain('Gingham sunhat'); await fits();
 });
 it('swaps, saves, notes what was worn and undoes it', async () => {
   await open({ feels: 16, high: 22, low: 11, uv: 9, rain: 0, wind: 22 }); await page.getByRole('button', { name: /^Idea 1 of/ }).click(); await page.getByRole('button', { name: /^Idea 2 of/ }).waitFor(); const before = await names();

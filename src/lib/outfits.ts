@@ -12,7 +12,7 @@ export const SOURCES = {
   sleep: { label: 'Raising Children on bedtime', url: 'https://raisingchildren.net.au/babies/sleep/sleep-safety/dressing-for-bed' },
 };
 export type Source = keyof typeof SOURCES;
-export type Where = 'indoors' | 'outdoors' | 'car' | 'sleep';
+export type Where = 'indoors' | 'outdoors' | 'daycare' | 'car' | 'sleep';
 export type Slot = 'torso' | 'legs' | 'feet' | 'head' | 'hands' | 'bag';
 export type Piece = { slot: Slot; item: Item };
 export type Idea = { key: string; pieces: Piece[]; missing: string[] };
@@ -43,6 +43,8 @@ export function allowed(i: Item, where: Where, hot = false): boolean {
   if (where === 'sleep') return ['singlet', 'bodysuit', 'onesie', 'sleepwear', 'bottoms', 'sleep_bag', 'socks'].includes(i.type) && !i.has_cords && !i.is_bulky && !isSynthetic(i);
   if (i.type === 'sleep_bag' || i.type === 'sleepwear' && !i.occasions.some((o) => o !== 'sleep')) return false;
   if (where === 'car') return i.type !== 'outerwear' && !i.is_bulky && i.layer !== 'outer';
+  // Daycare clothes get messy or lost, so keepsakes and special clothes stay home.
+  if (where === 'daycare' && (i.keepsake || i.occasions.includes('special') && !i.occasions.includes('daycare'))) return false;
   if (where === 'indoors') return !isOuter(i) && i.type !== 'hat';
   return true;
 }
@@ -54,7 +56,7 @@ const stacks = (s: Item[]) => s.every((i, k) => !k || (rank(i) > rank(s[k - 1]) 
   && s.every((i, k) => s.every((j, m) => m <= k || !(WHOLE.includes(i.type) && WHOLE.includes(j.type)) || base(i) !== base(j)));
 
 export function suggest(q: Ask): Answer {
-  const { where, feels, weather: w, nickname: n } = q, sleep = where === 'sleep', out = where === 'outdoors', baby = isBaby(q.months);
+  const { where, feels, weather: w, nickname: n } = q, sleep = where === 'sleep', daycare = where === 'daycare', out = where === 'outdoors' || daycare, baby = isBaby(q.months);
   const hot = feels >= HOT, wet = out && !!w?.rain, sunny = out && (w?.uv ?? 0) >= 3, chilly = !sleep && feels < COLD;
   const season = ['summer', 'summer', 'autumn', 'autumn', 'autumn', 'winter', 'winter', 'winter', 'spring', 'spring', 'spring', 'summer'][q.month ?? new Date().getMonth()];
   // Awake babies start one layer above the adult. Asleep: similar to the adult. On hot days nothing is added.
@@ -62,7 +64,7 @@ export function suggest(q: Ask): Answer {
   layers = Math.min(layers, where === 'car' ? 3 : 4);
 
   const score = (i: Item) => {
-    let s = i.favourite ? 1 : 0;
+    let s = i.favourite ? (daycare ? -3 : 1) : 0;
     if (q.recent?.has(i.id)) s -= 3;
     if (i.seasons.length) s += i.seasons.includes(season) ? 1 : -2;
     if (i.warmth) s += hot || (sleep && feels >= 22) ? { light: 3, medium: -2, warm: -6 }[i.warmth]! : chilly ? { light: -1, medium: 1, warm: 2 }[i.warmth]! : { light: 1, medium: 1, warm: -2 }[i.warmth]!;
@@ -72,7 +74,9 @@ export function suggest(q: Ask): Answer {
     if (hot && sunny && LEGS_IN.includes(i.type)) s += 3; // Covers more skin from the sun.
     if (i.has_cords) s -= 8;
     if (isSynthetic(i)) s -= 5;
-    if (i.condition === 'stained') s -= 1;
+    // Plain, already-worn clothes go first for daycare, and new or patterned ones last.
+    if (daycare) s += (i.occasions.includes('daycare') ? 5 : 0) + (i.pattern === 'plain' ? 2 : i.pattern ? -1 : 0) + ({ new: -3, good: 0, worn: 2, stained: 2 }[i.condition ?? 'good'] ?? 0);
+    else if (i.condition === 'stained') s -= 1;
     return s;
   };
   const pool = q.items.filter((i) => allowed(i, where, hot)).map((i) => ({ i, s: score(i) })).sort((x, y) => y.s - x.s || x.i.id.localeCompare(y.i.id));
@@ -139,6 +143,7 @@ export function suggest(q: Ask): Answer {
     : `${out ? `It feels like ${feels}°` : `It’s ${feels}° inside`} and you’d wear ${L(q.yours)}, so ${n} ${baby ? `starts with ${L(layers)}` : 'wears the same'}${plus && `, plus ${plus}`}.`;
 
   const tips: Tip[] = [];
+  if (daycare) tips.push({ text: 'Plain and well-worn clothes come first. Keepsakes and special clothes are left out. Pack a spare set, and name everything.' });
   if (sleep) {
     tips.push({ text: `Feel ${n}’s tummy or back. It should be warm, not hot. If ${n} is hot or sweaty, take a layer off.`, source: 'sleep' }, { text: 'Keep the head bare: no hats or beanies. This app also leaves out bibs and headbands, to be extra careful.', source: 'sleep' });
     if (bags.length) tips.push({ text: bags.every(labelled) ? 'Picked from the room temperatures you copied from the bag. Check the label for what goes underneath. TOG is a guide, not a safety standard.' : `Check your sleep bag’s own guide for a ${feels}° room before using it. TOG is a guide, not a safety standard.`, source: 'sleep' });
@@ -155,8 +160,10 @@ export function suggest(q: Ask): Answer {
 }
 
 /** Warnings for the clothes actually showing, including after a swap. */
-export function warnings(pieces: Piece[]): Tip[] {
+export function warnings(pieces: Piece[], where?: Where): Tip[] {
   const out: Tip[] = [], cords = pieces.filter((p) => p.item.has_cords), fleece = pieces.filter((p) => isSynthetic(p.item));
+  const bulky = pieces.filter((p) => isOuter(p.item) || p.item.is_bulky);
+  if (bulky.length && where !== 'car' && where !== 'sleep') out.push({ text: `Going in the car? Take off ${bulky.map((p) => p.item.name).join(' and ')} before doing up the harness. If it’s cold, put a blanket over the top once it’s done up.`, source: 'car' });
   if (cords.length) out.push({ text: `${cords.map((p) => p.item.name).join(' and ')}: marked as having cords, ties or loose ends. Nothing should tie around the neck, and loose threads can catch fingers and toes.`, source: 'layers' });
   if (fleece.length) out.push({ text: `${fleece.map((p) => p.item.name).join(' and ')}: fleece and synthetic fabric doesn’t breathe well, so watch for overheating. Cotton or wool is better.`, source: 'layers' });
   return out;

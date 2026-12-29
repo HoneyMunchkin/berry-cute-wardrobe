@@ -97,6 +97,7 @@ describe('c. another household', () => {
   it('cannot use our outfits, items or settings', async () => {
     const mine = { household_id: b.household };
     expect((await b.full.from('outfits').insert({ ...mine, child_id: child, place: 'sleep' })).error?.code).toBe('23503');
+    expect((await a.full.from('outfits').insert({ household_id: a.household, child_id: child, place: 'moon' })).error?.code).toBe('23514'); expect((await a.full.from('outfits').insert({ household_id: a.household, child_id: child, place: 'daycare' })).error).toBeNull();
     expect((await b.full.from('outfit_items').insert({ ...mine, outfit_id: outfit, item_id: item })).error?.code).toBe('23503');
     expect((await b.full.from('wear_log').insert({ ...mine, outfit_id: outfit })).error?.code).toBe('23503');
     expect((await b.full.from('wishes').insert({ ...mine, child_id: child, name: 'X' })).error?.code).toBe('23503');

@@ -73,6 +73,20 @@ describe('other rules', () => {
     expect(names(ask({ items: mine, where: 'sleep', feels: 18 })).flat()).not.toContain('Zebra set hat');
     expect(names(ask({ items: mine.map((i) => (i.name === 'Zebra set leggings' ? { ...i, status: 'lost' } : i)), feels: 18 })).flat()).not.toContain('Zebra set leggings');
   });
+  it('sends plain, worn clothes to daycare, and never keepsakes or special ones', () => {
+    const mine = [it_('Old plain top', 'top', { pattern: 'plain', condition: 'worn' }), it_('New floral top', 'top', { pattern: 'floral', condition: 'new' }), it_('Best top', 'top', { occasions: ['special'], favourite: true }), it_('Nana top', 'top', { keepsake: true }),
+      it_('Plain bodysuit', 'bodysuit', { pattern: 'plain', condition: 'stained' }), it_('Leggings', 'bottoms', { pattern: 'plain' }), it_('Puffer', 'outerwear', { is_bulky: true, condition: 'worn' })];
+    const got = names(ask({ items: mine, where: 'daycare', feels: 14, weather: sky({}) })); expect(got[0]).toContain('Old plain top'); expect(got.flat()).not.toContain('Best top'); expect(got.flat()).not.toContain('Nana top');
+    expect(names(ask({ items: [it_('Best top', 'top', { occasions: ['special'] })], where: 'daycare', feels: 18 })).flat()).toEqual([]);
+    expect(swaps(ask({ items: mine, where: 'daycare', feels: 14 }), [{ slot: 'torso', item: mine[0] }], 0).map((i) => i.name)).not.toContain('Nana top');
+    // Weather and sun rules are the same as outdoors.
+    expect(suggest(ask({ items: mine, where: 'daycare', feels: 18, weather: sky({ uv: 9 }) })).ideas[0].missing).toContain('A sunhat');
+  });
+  it('reminds you to take bulky layers off in the car', () => {
+    const puffer = { slot: 'torso' as const, item: it_('Puffer', 'outerwear', { is_bulky: true }) }, top = { slot: 'torso' as const, item: it_('Top', 'top') };
+    for (const where of ['outdoors', 'daycare', 'indoors'] as const) expect(warnings([top, puffer], where).some((t) => t.source === 'car' && t.text.includes('Take off Puffer'))).toBe(true);
+    expect(warnings([top], 'outdoors').some((t) => t.source === 'car')).toBe(false);
+  });
   it('hangs pieces in even rows on the washing line', () => {
     for (const [n, want] of [[1, [1]], [3, [3]], [4, [2, 2]], [5, [3, 2]], [7, [3, 2, 2]]] as const) { const rows = lineRows([...Array(n).keys()]); expect(rows.map((r) => r.length)).toEqual(want); expect(rows.flat()).toEqual([...Array(n).keys()]); }
   });
