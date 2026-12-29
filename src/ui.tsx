@@ -3,6 +3,9 @@ import { photoUrl } from './lib/photos';
 import { isoDate } from './lib/sizes';
 
 export const go = (to: string) => { location.hash = to; };
+/** Opens the edit page and notes that the item page is right behind it, so leaving goes back to it and never adds a second copy. */
+export const edit = (id: string) => { go(`/edit/${id}`); history.replaceState({ item: id }, ''); };
+export const toItem = (id: string) => { if (history.state?.item === id) history.back(); else location.replace(`#/item/${id}`); };
 export const back = () => (history.length > 1 ? history.back() : go('/'));
 
 // Outline icons are from Tabler Icons (MIT licence).
@@ -14,6 +17,7 @@ const ICONS = {
   heart: ['M19.5 12.572l-7.5 7.428l-7.5-7.428a5 5 0 1 1 7.5-6.566a5 5 0 1 1 7.5 6.572'],
   hanger: ['M14 6a2 2 0 1 0-4 0c0 1.667.67 3 2 4h-.008l7.971 4.428a2 2 0 0 1 1.029 1.749V17a2 2 0 0 1-2 2h-14a2 2 0 0 1-2-2v-.823a2 2 0 0 1 1.029-1.749L11.992 10'],
   save: ['M18 7v14l-6-4l-6 4V7a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4z'], refresh: ['M20 11A8.1 8.1 0 0 0 4.5 9M4 5v4h4', 'M4 13a8.1 8.1 0 0 0 15.5 2M20 19v-4h-4'],
+  disk: ['M6 4h10l4 4v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2', 'M10 14a2 2 0 1 0 4 0a2 2 0 1 0-4 0', 'M14 4v4H8V4'],
   camera: ['M5 7h1a2 2 0 0 0 2-2a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1a2 2 0 0 0 2 2h1a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2', 'M9 13a3 3 0 1 0 6 0a3 3 0 0 0-6 0'],
 };
 export const Icon = ({ name, size = 26, fill }: { name: keyof typeof ICONS; size?: number; fill?: boolean }) =>

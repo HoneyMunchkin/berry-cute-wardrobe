@@ -6,9 +6,11 @@ import { useStore } from '../lib/store';
 import { db } from '../lib/supabase';
 import type { Item, ItemFields } from '../lib/types';
 import { useCutout } from './Cutout';
-import { Check, Chips, Field, go, Select, Top } from '../ui';
+import { Check, Chips, Field, Icon, Select, toItem, Top } from '../ui';
 import { AI_LIMIT, AI_OFF, PhotoPicker, usePhotos } from './PhotoPicker';
 
+// Saving from the top of the page would otherwise leave a problem message out of sight.
+const reveal = (p: HTMLElement | null) => p?.scrollIntoView({ block: 'center' });
 const BLANK: ItemFields = { child_id: null, name: '', description: null, nz_size: null, label_size: null, type: '', layer: null, warmth: null, tog: null, room_min: null, room_max: null, seasons: [], colours: [],
   pattern: null, fabric: null, occasions: [], fit: 'fits_now', condition: 'good', source: null, giver: null, cost: null, storage_location: null, brand: null, quantity: 1, set_id: null,
   favourite: false, keepsake: false, has_cords: false, is_bulky: false };
@@ -66,7 +68,7 @@ export function ItemForm({ item, set: into, switcher }: { item?: Item; set?: str
       if (kept[0] && kept[0].cutout !== cutout) { const c = await db.from('item_photos').update({ cutout }).eq('id', kept[0].id); if (c.error) throw c.error; }
       await reload();
       say({ text: item ? 'Changes saved' : `${v.name.trim()} added` });
-      location.replace(`#/item/${id.current}`);
+      toItem(id.current);
     } catch { setError('That didn’t save. Your details are still here. Check your connection and try again.'); setBusy(false); }
   };
   const hide = async (photo: string) => {
@@ -76,8 +78,9 @@ export function ItemForm({ item, set: into, switcher }: { item?: Item; set?: str
     say({ text: 'Photo removed', undo: async () => { await db.from('item_photos').update({ hidden_at: null }).eq('id', photo); await reload(); say(null); } });
   };
 
+  const waiting = busy || reading || cut.busy;
   const twins = v.type && v.name.trim() ? lookalikes(items.filter((i) => !v.set_id || i.set_id !== v.set_id), { ...v, name: v.name }, item?.id) : [];
-  return <><Top title={item ? 'Edit item' : 'Add an item'} /><main>{switcher}{!item && v.set_id && <p>For <b>{sets.find((s) => s.id === v.set_id)?.name}</b>. Shared details are filled in.</p>}<form onSubmit={save} className="form">
+  return <><Top title={item ? 'Edit item' : 'Add an item'} action={item && <button className="round" form="item" aria-label="Save" disabled={waiting}><Icon name="disk" /></button>} /><main>{switcher}{!item && v.set_id && <p>For <b>{sets.find((s) => s.id === v.set_id)?.name}</b>. Shared details are filled in.</p>}<form id="item" onSubmit={save} className="form">
     <section aria-label="Photos"><PhotoPicker pics={pics} kept={kept} onHide={hide} />
       <p className="hint">Up to 3 photos of one item. Include the label if you can. Keep your child out of the shot.</p>
       {cut.view}
@@ -108,8 +111,8 @@ export function ItemForm({ item, set: into, switcher }: { item?: Item; set?: str
       <Check label="Favourite" checked={v.favourite} onChange={set('favourite')} /><Check label="Keepsake" checked={v.keepsake} onChange={set('keepsake')} />
     </details>
     {twins.length > 0 && <p className="note" role="status"><b>You may already have this.</b> {twins.map((t) => t.name).join(', ')}: same type and size. You can still save it.</p>}
-    {error && <p className="error" role="alert">{error}</p>}
-    <button className="primary" disabled={busy || reading || cut.busy}>{busy ? 'Saving…' : cut.busy ? 'Removing the background…' : item ? 'Save changes' : 'Save item'}</button>
-    {item && <button type="button" className="quiet" onClick={() => go(`/item/${item.id}`)}>Cancel</button>}
+    {error && <p className="error" role="alert" ref={reveal}>{error}</p>}
+    <button className="primary" disabled={waiting}>{busy ? 'Saving…' : cut.busy ? 'Removing the background…' : item ? 'Save changes' : 'Save item'}</button>
+    {item && <button type="button" className="quiet" onClick={() => toItem(item.id)}>Cancel</button>}
   </form></main></>;
 }

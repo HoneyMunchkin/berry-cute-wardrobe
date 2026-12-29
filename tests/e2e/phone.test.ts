@@ -88,6 +88,17 @@ it('fills in empty boxes from a photo that is already saved, and keeps what was 
   await page.goto(`${SITE}#/edit/${mine}`); await page.waitForFunction(() => (document.querySelector('.cut-view img') as HTMLImageElement)?.naturalWidth > 0); await shot('31-cutout-form', true); await fits();
   await page.goto(`${SITE}#/item/${mine}`); await page.getByRole('heading', { name: 'History' }).waitFor();
 });
+it('goes back once after an edit, saved from the top or cancelled', async () => {
+  await page.goto(`${SITE}#/clothes`); await page.locator('.grid a').first().click(); const here = page.getByRole('heading', { name: 'History' }), box = page.getByLabel('Description'); await here.waitFor(); const url = page.url();
+  const open = async () => { await page.getByRole('button', { name: 'Edit details' }).click(); await box.waitFor(); };
+  await open(); const was = await box.inputValue(); await box.fill('Saved from the top'); await page.evaluate(() => scrollTo(0, 0)); await shot('41-edit'); await fits();
+  await page.route('**/rest/v1/items?*', (r: { abort: () => unknown }) => r.abort()); await page.getByRole('button', { name: 'Save', exact: true }).click(); await page.getByRole('alert').waitFor(); await page.waitForTimeout(300); expect(await page.getByRole('alert').evaluate((e: Element) => e.getBoundingClientRect().top < innerHeight && e.getBoundingClientRect().top > 0)).toBe(true); await page.unroute('**/rest/v1/items?*');
+  await page.getByRole('button', { name: 'Save', exact: true }).click(); await page.getByText('Changes saved').waitFor(); await here.waitFor(); await page.getByText('Saved from the top').first().waitFor(); expect(page.url()).toBe(url);
+  await page.goBack(); await page.getByLabel(/Search/).first().waitFor(); expect(page.url()).toContain('#/clothes');
+  await page.goto(url); await here.waitFor(); await open(); await page.reload(); await box.waitFor(); await box.fill(was); await page.getByRole('button', { name: 'Save changes' }).click(); await here.waitFor();
+  await open(); await page.getByRole('button', { name: 'Cancel' }).click(); await here.waitFor(); await page.goBack(); await page.getByLabel(/Search/).first().waitFor(); expect(page.url()).toContain('#/clothes');
+  await page.goto(url); await here.waitFor();
+});
 it('changes status, undoes it, and moves an item to Past items and back', async () => {
   await page.getByRole('button', { name: 'Put in the wash' }).click(); await page.getByRole('button', { name: 'Undo' }).click(); await page.getByRole('button', { name: 'Put in the wash' }).waitFor();
   await page.getByRole('button', { name: 'Change status' }).click(); await pick('Status').selectOption('given_away'); await page.getByLabel('Note (optional)').fill('Cousin'); await shot('07-status');

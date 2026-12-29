@@ -5,7 +5,7 @@ import { setStatus, useStore } from '../lib/store';
 import { db } from '../lib/supabase';
 import type { Item, ItemEvent } from '../lib/types';
 import { SetLink } from './Sets';
-import { Field, go, Icon, Photo, Select, Sheet, today, Top } from '../ui';
+import { Field, edit, go, Icon, Photo, Select, Sheet, today, Top } from '../ui';
 
 const list = (v: string[], o: Record<string, string>) => v.map((x) => o[x]).join(', ');
 
@@ -41,13 +41,13 @@ export function ItemPage({ item }: { item: Item }) {
   return <><Top title={item.name} action={<button className="round" aria-label="Favourite" aria-pressed={item.favourite} onClick={favourite}><Icon name="heart" fill={item.favourite} /></button>} />
     <main>
       {pics.length > 0 ? <div className="gallery" tabIndex={0} role="group" aria-label="Photos">{pics.map((p, i) => <Photo key={p.id} path={p.path} alt={`${item.name}, photo ${i + 1}`} />)}</div>
-        : ours.length > 0 ? <div><div className="gallery" tabIndex={0} role="group" aria-label="Photos of the set">{ours.map((p, i) => <Photo key={p} path={p} alt={`The whole set, photo ${i + 1}`} />)}</div><p className="hint">Photo of the whole set. <a href={`#/edit/${item.id}`}>Add one of just this piece</a></p></div>
-        : <button className="photo none wide" onClick={() => go(`/edit/${item.id}`)}><Icon name="camera" size={32} />Add a photo</button>}
+        : ours.length > 0 ? <div><div className="gallery" tabIndex={0} role="group" aria-label="Photos of the set">{ours.map((p, i) => <Photo key={p} path={p} alt={`The whole set, photo ${i + 1}`} />)}</div><p className="hint">Photo of the whole set. <a href={`#/edit/${item.id}`} onClick={(e) => { e.preventDefault(); edit(item.id); }}>Add one of just this piece</a></p></div>
+        : <button className="photo none wide" onClick={() => edit(item.id)}><Icon name="camera" size={32} />Add a photo</button>}
       <section><div className="lead"><span className="sizetag">{item.nz_size ?? '?'}</span><div><b>{item.nz_size ? `Size ${item.nz_size}` : 'No size yet'}</b><span>{O.STATUS[item.status]} since {niceDate(item.status_date)}{item.status_note && `. ${item.status_note}`}</span></div></div>
         {item.description && <p>{item.description}</p>}
         {item.has_cords && <p className="note">Has cords, ribbons, ties or loose ends. Plunket says no cords or ties around a baby’s neck, and to check for loose threads. General guidance. <a href="https://www.plunket.org.nz/caring-for-your-child/hygiene-and-daily-care/clothing/" target="_blank" rel="noreferrer">See Plunket on clothing</a></p>}
         <div className="acts">{past ? <button className="primary" onClick={() => quick('in_use')}>Bring back</button> : item.status === 'in_wash' ? <button className="primary" onClick={() => quick('in_use')}>Mark clean</button> : item.status === 'in_use' ? <button className="primary" onClick={() => quick('in_wash')}>Put in the wash</button> : <button className="primary" onClick={() => quick('in_use')}>Back in use</button>}
-          <button className="outline" onClick={() => { pick(item.status); setDate(today()); setNote(''); setError(''); setOpen(true); }}>Change status</button><button className="outline" onClick={() => go(`/edit/${item.id}`)}>Edit details</button></div>
+          <button className="outline" onClick={() => { pick(item.status); setDate(today()); setNote(''); setError(''); setOpen(true); }}>Change status</button><button className="outline" onClick={() => edit(item.id)}>Edit details</button></div>
       </section>
       <section><h2>Details</h2><dl>{facts.filter(([, x]) => x).map(([k, x]) => <div key={k}><dt>{k}</dt><dd>{x}</dd></div>)}</dl></section>
       <SetLink item={item} />
