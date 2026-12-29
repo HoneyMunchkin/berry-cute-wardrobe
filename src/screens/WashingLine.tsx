@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react';
+import { Strawberry } from '../ui';
 
 /** Splits pieces into even rows of up to three, so nothing hangs alone unless it has to. */
 export function lineRows<T>(xs: T[]): T[][] {
@@ -8,12 +9,8 @@ export function lineRows<T>(xs: T[]): T[][] {
 }
 const SAG = 14, sag = (t: number) => SAG * 4 * t * (1 - t);
 
-/** A wooden peg with a strawberry on the front. */
-const Peg = () => <svg className="peg" aria-hidden="true" width="30" height="46" viewBox="0 0 30 46">
-  <path d="M9 14h5v29a2.5 2.5 0 0 1-5 0zM16 14h5v29a2.5 2.5 0 0 1-5 0z" fill="#E9C98F" stroke="#B98F52" strokeWidth="1" />
-  <g transform="translate(1 0) scale(.737)"><path d="M19 43C10 38 3 27 4 17c1-6 8-8 15-6 7-2 14 0 15 6 1 10-6 21-15 26z" fill="#E4667F" />
-    <path d="M19 13c-5 1-9-1-11-4 4-1 7-1 9 0-1-3 0-6 2-8 2 2 3 5 2 8 2-1 5-1 9 0-2 3-6 5-11 4z" fill="#7F9F78" />
-    <g fill="#FCE8A8">{[[12, 20], [26, 20], [19, 24], [13, 29], [25, 29], [19, 34]].map(([x, y]) => <ellipse key={`${x}${y}`} cx={x} cy={y} rx="1.3" ry="2" />)}</g></g></svg>;
+/** A strawberry peg. */
+const Peg = () => <span className="peg"><Strawberry size={28} /></span>;
 
 const Leaf = ({ x, flip }: { x: number; flip?: boolean }) => <svg className="leaf" aria-hidden="true" width="22" height="14" viewBox="0 0 22 14" style={{ left: `${x * 100}%`, top: 8 + sag(x) - (flip ? 0 : 12), transform: `translateX(-50%)${flip ? ' scaleY(-1)' : ''}` }}>
   <path d="M11 14C5 13 1 9 1 3c6 0 9 4 10 11zM11 14c6-1 10-5 10-11-6 0-9 4-10 11z" fill="#7F9F78" /></svg>;
