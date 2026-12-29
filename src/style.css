@@ -12,7 +12,7 @@ button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}bu
 .bar{display:flex;align-items:center;gap:10px;background:var(--cream);border-radius:22px;padding:10px;min-height:66px}
 .bar h1{flex:1;min-width:0;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.bar .lone{padding-left:8px}
 .brand svg{flex:none;margin-left:4px}.brand div{flex:1;min-width:0}.brand p{font-size:15px}
-.round{flex:none;width:46px;height:46px;border:0;border-radius:50%;background:#fff;color:var(--berry);display:grid;place-items:center;font-weight:700;font-size:18px}.butter{background:#FBE9A9!important;color:var(--ink)}
+.round{flex:none;width:46px;height:46px;border:0;border-radius:50%;background:none;color:var(--berry);display:grid;place-items:center;font-weight:700;font-size:18px}.round.x{background:#fff}.butter{background:#FBE9A9!important;color:var(--ink)}
 .primary,.outline,.quiet{min-height:52px;padding:8px 18px;border-radius:18px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:10px}
 .primary{border:0;background:var(--press);color:#fff;font-size:18px;min-height:56px}.primary:active{background:var(--berry)}
 .outline{border:2px solid var(--edge);background:#fff;color:var(--berry);font-weight:600}.quiet{border:0;background:none;color:var(--berry);font-weight:600;text-decoration:underline}
@@ -77,7 +77,7 @@ input[type=date]{-webkit-appearance:none;appearance:none;display:block;width:100
 .hung .cut .photo{border:0;border-radius:0;background:none;box-shadow:none;overflow:visible}.hung .cut .photo img{object-fit:contain;object-position:50% 0;border-radius:0;filter:drop-shadow(0 2px 3px rgba(74,26,41,.22))}
 .cutout{display:flex;flex-direction:column;gap:6px}.cut-row{display:flex;gap:14px;align-items:center}.cut-row .hint{flex:1}.cut-view{flex:none;width:112px;height:132px;padding:8px;border-radius:18px;background:var(--sage)}.cut-view img{width:100%;height:100%;object-fit:contain}.cut-view .photo{height:100%;aspect-ratio:auto;border-radius:0}.cut-view .photo img{object-fit:contain}
 .switch{margin:18px 16px 0}.switch a{min-height:48px;display:grid;place-items:center;border:2px solid var(--line);border-radius:16px;background:#fff;color:var(--ink);font-weight:600;font-size:15px;text-decoration:none}.switch [aria-current]{background:var(--pink);border-color:var(--press)}
-.tools{display:flex;justify-content:flex-end;gap:8px;margin-bottom:-10px}.check-in{margin:8px 6px 4px}.check-in[aria-pressed=true]{background:#fff;color:var(--berry);border:2px solid var(--press)}.hung .photo.none{border-style:solid;padding:6px}.hung small{font-size:13px;font-weight:600}
+.tools{display:flex;justify-content:flex-end;gap:2px;margin-bottom:-10px}.check-in{margin:8px 6px 4px}.check-in[aria-pressed=true]{background:#fff;color:var(--berry);border:2px solid var(--press)}.hung .photo.none{border-style:solid;padding:6px}.hung small{font-size:13px;font-weight:600}
 /* Watercolour: painted washes, uneven edges, and pigment that gathers at the rim */
 body{background:var(--cream) url(./assets/paint/paper.webp) 0 0/480px}
 .berry{display:inline-block;flex:none;background:url(./assets/paint/peg.webp) center/contain no-repeat}.brand .berry{margin-left:4px}
@@ -101,4 +101,4 @@ body{background:var(--cream) url(./assets/paint/paper.webp) 0 0/480px}
 .cut-view .photo{background:none}
 .spread{position:relative;padding:0 18px}.spread .gallery{margin:0;padding:0;border-radius:18px}.turn{position:absolute;top:50%;left:-16px;width:44px;height:88px;margin-top:-44px;padding:0;border:0;background:none;color:var(--berry);display:flex;align-items:center;justify-content:flex-start}.turn.next{left:auto;right:-16px;transform:scaleX(-1)}
 @media(prefers-reduced-motion:no-preference){.from-right,.from-left{animation:turn .22s ease-out}.from-left{--from:-36px}@keyframes turn{from{transform:translateX(var(--from,36px));opacity:.35}}}
-.app{overflow-x:clip}.swing{margin-right:auto}.swing[aria-pressed=true]{background:var(--pink)}.pegged{will-change:rotate}
+.app{overflow-x:clip}.swing{margin-right:auto}.swing[aria-pressed=false]{opacity:.5}.pegged{will-change:rotate}
