@@ -35,7 +35,8 @@ export function ItemPage({ item }: { item: Item }) {
   const favourite = async () => { const { data } = await db.from('items').update({ favourite: !item.favourite }).eq('id', item.id).select().single<Item>(); if (data) putItem(data); else say({ text: 'That didn’t save. Try again.' }); };
 
   const past = O.isPast(item.status), pics = photos.get(item.id) ?? [], ours = sets.find((s) => s.id === item.set_id)?.photos ?? [];
-  const facts: [string, string | null | undefined | false][] = [['Size on label', item.label_size], ['Type', O.TYPE[item.type]], ['Fit', item.fit && O.FIT[item.fit]], ['Warmth', item.warmth && O.WARMTH[item.warmth]],
+  const blanket = item.type === 'blanket';
+  const facts: [string, string | null | undefined | false][] = [[blanket ? 'Size' : 'Size on label', item.label_size], ['Type', O.TYPE[item.type]], ['Fit', !blanket && item.fit && O.FIT[item.fit]], ['Warmth', item.warmth && O.WARMTH[item.warmth]],
     ['TOG', item.tog !== null && String(item.tog)], ['Room', (item.room_min !== null || item.room_max !== null) && `${item.room_min ?? 'up'} to ${item.room_max ?? 'any'}°C`], ['Layer', item.layer && O.LAYER[item.layer]], ['Season', list(item.seasons, O.SEASON)], ['Colour', list(item.colours, O.COLOUR)], ['Pattern', item.pattern && O.PATTERN[item.pattern]],
     ['Fabric', item.fabric], ['Occasion', list(item.occasions, O.OCCASION)], ['Condition', item.condition && O.CONDITION[item.condition]], ['Brand', item.brand], ['Kept in', item.storage_location],
     ['Where from', [item.source && O.SOURCE[item.source], item.giver].filter(Boolean).join(', ')],
@@ -46,7 +47,7 @@ export function ItemPage({ item }: { item: Item }) {
         : ours.length > 0 ? <div><div className="gallery" tabIndex={0} role="group" aria-label="Photos of the set">{ours.map((p, i) => <Photo key={p} path={p} alt={`The whole set, photo ${i + 1}`} />)}</div><p className="hint">Photo of the whole set. <a href={`#/edit/${item.id}`} onClick={(e) => { e.preventDefault(); edit(item.id); }}>Add one of just this piece</a></p></div>
         : <button className="photo none wide" onClick={() => edit(item.id)}><Icon name="camera" size={32} />Add a photo</button>}
         <Flip item={item} /></div>
-      <section><div className="lead"><span className="sizetag">{item.nz_size ?? '?'}</span><div><b>{item.nz_size ? `Size ${item.nz_size}` : 'No size yet'}</b><span>{O.STATUS[item.status]} since {niceDate(item.status_date)}{item.status_note && `. ${item.status_note}`}</span></div></div>
+      <section><div className="lead">{!blanket && <span className="sizetag">{item.nz_size ?? '?'}</span>}<div><b>{blanket ? 'Baby blanket' : item.nz_size ? `Size ${item.nz_size}` : 'No size yet'}</b><span>{O.STATUS[item.status]} since {niceDate(item.status_date)}{item.status_note && `. ${item.status_note}`}</span></div></div>
         {item.description && <p>{item.description}</p>}
         {item.has_cords && <p className="note">Has cords, ribbons, ties or loose ends. Plunket says no cords or ties around a baby’s neck, and to check for loose threads. General guidance. <a href="https://www.plunket.org.nz/caring-for-your-child/hygiene-and-daily-care/clothing/" target="_blank" rel="noreferrer">See Plunket on clothing</a></p>}
         <div className="acts">{past ? <button className="primary" onClick={() => quick('in_use')}>Bring back</button> : item.status === 'in_wash' ? <button className="primary" onClick={() => quick('in_use')}>Mark clean</button> : item.status === 'in_use' ? <button className="primary" onClick={() => quick('in_wash')}>Put in the wash</button> : <button className="primary" onClick={() => quick('in_use')}>Back in use</button>}

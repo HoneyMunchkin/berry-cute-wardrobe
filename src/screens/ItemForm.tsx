@@ -50,10 +50,11 @@ export function ItemForm({ item, set: into, switcher }: { item?: Item; set?: str
     } catch { setAi(AI_OFF); }
   };
 
+  const blanket = v.type === 'blanket';
   const save = async (e: FormEvent) => {
     e.preventDefault(); setBusy(true); setError('');
     try {
-      const clean = Object.fromEntries(Object.entries({ ...v, name: v.name.trim(), ...(v.type === 'sleep_bag' ? {} : { tog: null, room_min: null, room_max: null }) }).map(([k, x]) => [k, typeof x === 'string' ? x.trim() || null : x]));
+      const clean = Object.fromEntries(Object.entries({ ...v, name: v.name.trim(), ...(blanket && { nz_size: null, layer: null }), ...(v.type === 'sleep_bag' ? {} : { tog: null, room_min: null, room_max: null }) }).map(([k, x]) => [k, typeof x === 'string' ? x.trim() || null : x]));
       for (const p of fresh) await uploadPhoto(p, household);
       if (cut.on && cut.made && cutPath.current?.file !== cut.made.file) cutPath.current = { file: cut.made.file, path: await uploadCutout(cut.made.file, household) };
       const cutout = !cut.on ? null : cut.made ? cutPath.current!.path : kept[0]?.cutout ?? null;
@@ -85,17 +86,17 @@ export function ItemForm({ item, set: into, switcher }: { item?: Item; set?: str
       <p className="hint">Up to 3 photos of one item. Include the label if you can. Keep your child out of the shot.</p>
       {cut.view}
       {kept.length + fresh.length > 0 && <div className="ai"><button type="button" className="outline" disabled={ai === 'busy'} onClick={draft}>{ai === 'busy' ? 'Looking at the photo…' : 'Fill in details from the photo'}</button>
-        <p role="status">{ai === 'done' ? `${item ? 'AI filled in the empty boxes it could.' : 'Drafted by AI.'} Check every detail before saving.${v.nz_size ? '' : ' The size couldn’t be read, so please add it.'}` : ai === 'idle' || ai === 'busy' ? `This sends the photo to Google’s AI. ${item ? 'It only fills in empty boxes. To get a new description, clear the old one first.' : 'You can also type the details yourself.'}` : ai}</p></div>}
+        <p role="status">{ai === 'done' ? `${item ? 'AI filled in the empty boxes it could.' : 'Drafted by AI.'} Check every detail before saving.${v.nz_size || blanket ? '' : ' The size couldn’t be read, so please add it.'}` : ai === 'idle' || ai === 'busy' ? `This sends the photo to Google’s AI. ${item ? 'It only fills in empty boxes. To get a new description, clear the old one first.' : 'You can also type the details yourself.'}` : ai}</p></div>}
     </section>
     <Field label="Name"><input required maxLength={80} value={v.name} onChange={(e) => set('name')(e.target.value)} placeholder="Strawberry bodysuit" /></Field>
     <Field label="Type"><select required value={v.type} onChange={(e) => set('type')(e.target.value)}><option value="">Choose a type</option>{Object.entries(O.TYPE).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>
-    <div className="two"><Select label="NZ size" value={v.nz_size && `_${v.nz_size}`} options={SIZE_OPTIONS} blank="Not known" onChange={(x) => set('nz_size')(x && x.slice(1))} />
-      <Field label="Size on label"><input {...text('label_size', 30)} placeholder="3-6 months" /></Field></div>
+    {blanket ? <Field label="Size (optional)" hint="Blankets are kept here with the clothes. They’re never picked for an outfit."><input {...text('label_size', 30)} placeholder="100 x 80 cm" /></Field> : <div className="two"><Select label="NZ size" value={v.nz_size && `_${v.nz_size}`} options={SIZE_OPTIONS} blank="Not known" onChange={(x) => set('nz_size')(x && x.slice(1))} />
+      <Field label="Size on label"><input {...text('label_size', 30)} placeholder="3-6 months" /></Field></div>}
     {v.type === 'sleep_bag' && <Field label="TOG" hint="Copy this from the label. It’s left blank if you don’t know."><input {...number('tog')} max={5} step={0.1} /></Field>}
     {v.type === 'sleep_bag' && <><div className="two"><Field label="Room from (°C)"><input {...number('room_min')} max={40} step={1} /></Field><Field label="Room to (°C)"><input {...number('room_max')} min={v.room_min ?? 0} max={40} step={1} /></Field></div>
       <p className="hint">Copy the room temperatures from the bag’s own label or guide. The app uses these to choose a bag, and never works them out from the TOG.</p></>}
     <Field label="Description"><textarea rows={3} {...text('description', 400)} /></Field>
-    <div className="two"><Select label="Fit" blank={null} value={v.fit} options={O.FIT} onChange={set('fit')} /><Select label="Warmth" value={v.warmth} options={O.WARMTH} onChange={set('warmth')} /></div>
+    <div className={blanket ? undefined : 'two'}>{!blanket && <Select label="Fit" blank={null} value={v.fit} options={O.FIT} onChange={set('fit')} />}<Select label="Warmth" value={v.warmth} options={O.WARMTH} onChange={set('warmth')} /></div>
     <Chips label="Colour" options={O.COLOUR} value={v.colours} onChange={set('colours')} />
     <Check label="Has cords, ribbons, ties or loose ends" checked={v.has_cords} onChange={set('has_cords')} />
     <Check label="Bulky or padded" checked={v.is_bulky} onChange={set('is_bulky')} />

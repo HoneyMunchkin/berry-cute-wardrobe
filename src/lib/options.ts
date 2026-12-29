@@ -3,7 +3,7 @@ type Opts = Record<string, string>;
 export const SIZES = ['0000000','000000','00000','0000','000','00','0','1','2','3','4','5','6','7','8','9','10','12','14','16'];
 export const TYPE: Opts = { bodysuit: 'Bodysuit', singlet: 'Singlet', top: 'Top', bottoms: 'Bottoms', dress: 'Dress', onesie: 'Onesie',
   sleepwear: 'Sleepwear', sleep_bag: 'Sleep bag', outerwear: 'Outerwear', swimwear: 'Swimwear', socks: 'Socks', shoes: 'Shoes', hat: 'Hat',
-  bib: 'Bib', mittens: 'Mittens', accessory: 'Accessory' };
+  bib: 'Bib', mittens: 'Mittens', accessory: 'Accessory', blanket: 'Baby blanket' };
 export const LAYER: Opts = { base: 'Base', middle: 'Middle', outer: 'Outer' };
 export const WARMTH: Opts = { light: 'Light', medium: 'Medium', warm: 'Warm' };
 export const SEASON: Opts = { summer: 'Summer', autumn: 'Autumn', winter: 'Winter', spring: 'Spring' };

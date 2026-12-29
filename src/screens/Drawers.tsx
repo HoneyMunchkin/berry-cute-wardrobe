@@ -9,7 +9,7 @@ export function Drawers() {
   const size = child && suggestSize(child, measurements.find((m) => m.child_id === child.id));
   const owned = items.filter((i) => !isPast(i.status) && (!child || !i.child_id || i.child_id === child.id));
   const bySize = SIZES.map((s) => ({ s, n: owned.filter((i) => i.nz_size === s).reduce((n, i) => n + i.quantity, 0) })).filter((x) => x.n || x.s === size?.size);
-  const near = owned.filter((i) => i.fit === 'nearly_outgrown').length, wash = owned.filter((i) => i.status === 'in_wash').length, unsized = owned.filter((i) => !i.nz_size).length;
+  const near = owned.filter((i) => i.fit === 'nearly_outgrown').length, wash = owned.filter((i) => i.status === 'in_wash').length, unsized = owned.filter((i) => !i.nz_size && i.type !== 'blanket').length;
   const nowAt = size ? SIZES.indexOf(size.size) : -1;
   const word = (s: string) => { const d = SIZES.indexOf(s) - nowAt; return nowAt < 0 ? '' : d < 0 ? 'Smaller' : d === 0 ? 'Fits now' : d === 1 ? 'Next up' : 'Later'; };
   const check = size ? maybeOutgrown(owned, size.size).length : 0, g = size && gaps(owned, size.size);
