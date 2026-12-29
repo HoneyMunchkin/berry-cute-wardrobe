@@ -1,4 +1,4 @@
-import { isPast, SIZES } from '../lib/options';
+import { isGear, isPast, SIZES } from '../lib/options';
 import { gaps, maybeOutgrown } from '../lib/planning';
 import { suggestSize } from '../lib/sizes';
 import { useStore } from '../lib/store';
@@ -7,7 +7,7 @@ import { useStore } from '../lib/store';
 export function Drawers() {
   const { child, items, measurements } = useStore();
   const size = child && suggestSize(child, measurements.find((m) => m.child_id === child.id));
-  const owned = items.filter((i) => !isPast(i.status) && (!child || !i.child_id || i.child_id === child.id));
+  const owned = items.filter((i) => !isGear(i) && !isPast(i.status) && (!child || !i.child_id || i.child_id === child.id));
   const bySize = SIZES.map((s) => ({ s, n: owned.filter((i) => i.nz_size === s).reduce((n, i) => n + i.quantity, 0) })).filter((x) => x.n || x.s === size?.size);
   const near = owned.filter((i) => i.fit === 'nearly_outgrown').length, wash = owned.filter((i) => i.status === 'in_wash').length, unsized = owned.filter((i) => !i.nz_size && i.type !== 'blanket').length;
   const nowAt = size ? SIZES.indexOf(size.size) : -1;

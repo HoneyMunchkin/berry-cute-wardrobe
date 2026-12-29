@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { isPast } from '../lib/options';
+import { isGear, isPast } from '../lib/options';
 import { useStore } from '../lib/store';
 import type { Item } from '../lib/types';
 import { edit, go, Icon } from '../ui';
@@ -16,11 +16,11 @@ export function Flip({ item }: { item: Item }) {
   const { items, child } = useStore();
   const live = new Set(items.map((i) => i.id));
   const ids = listed.includes(item.id) ? listed.filter((i) => live.has(i))
-    : items.filter((i) => isPast(i.status) === isPast(item.status) && (!child || !i.child_id || i.child_id === child.id || i.id === item.id)).map((i) => i.id);
+    : items.filter((i) => isGear(i) === isGear(item) && isPast(i.status) === isPast(item.status) && (!child || !i.child_id || i.child_id === child.id || i.id === item.id)).map((i) => i.id);
   const at = ids.indexOf(item.id), before = ids[at - 1], after = ids[at + 1];
   // Replaces the page, so going back returns to the list and not through every item seen.
   const turn = (to: string, by: 1 | -1) => { const from = history.state; came = by; location.replace(`#/item/${to}`); history.replaceState(from, ''); };
-  const leave = () => { if (history.state?.list) history.back(); else location.replace(isPast(item.status) ? '#/past' : '#/clothes'); };
+  const leave = () => { if (history.state?.list) history.back(); else location.replace(isPast(item.status) ? '#/past' : isGear(item) ? '#/gear' : '#/clothes'); };
 
   useEffect(() => { came = 0; }, []);
   useEffect(() => {

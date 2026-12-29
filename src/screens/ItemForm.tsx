@@ -18,19 +18,20 @@ const FIELDS = Object.keys(BLANK) as (keyof ItemFields)[];
 // The underscore keeps the order: plain keys like '0' and '1' would jump ahead of '0000'.
 export const SIZE_OPTIONS = Object.fromEntries(O.SIZES.map((s) => [`_${s}`, s]));
 
-export function ItemForm({ item, set: into, switcher }: { item?: Item; set?: string | null; switcher?: ReactNode }) {
+export function ItemForm({ item, set: into, gear: asGear, switcher }: { item?: Item; set?: string | null; gear?: boolean; switcher?: ReactNode }) {
+  const gear = item ? O.isGear(item) : !!asGear, TYPES = gear ? O.GEAR : O.CLOTHES;
   const { household, child, children, items, photos: saved, sets, reload, say } = useStore();
   // A new piece for a set starts with what its other pieces have in common.
   const mate = into ? items.find((i) => i.set_id === into) : undefined;
   const shared = into && sets.some((s) => s.id === into) ? { set_id: into, ...(mate && { child_id: mate.child_id, nz_size: mate.nz_size, label_size: mate.label_size, brand: mate.brand, colours: mate.colours, pattern: mate.pattern, seasons: mate.seasons, source: mate.source, giver: mate.giver }) } : {};
-  const [v, setV] = useState<ItemFields>(() => item ? Object.fromEntries(FIELDS.map((k) => [k, k === 'fit' ? item.fit ?? 'fits_now' : item[k]])) as ItemFields : { ...BLANK, child_id: child?.id ?? null, ...shared });
+  const [v, setV] = useState<ItemFields>(() => item ? Object.fromEntries(FIELDS.map((k) => [k, k === 'fit' && !gear ? item.fit ?? 'fits_now' : item[k]])) as ItemFields : { ...BLANK, ...(gear ? { fit: null } : { child_id: child?.id ?? null }), ...shared });
   const [ai, setAi] = useState<'idle' | 'busy' | 'done' | string>('idle');
   const [error, setError] = useState(''), [busy, setBusy] = useState(false);
   const id = useRef(item?.id ?? crypto.randomUUID()), created = useRef(!!item);
   const kept = item ? saved.get(item.id) ?? [] : [], pics = usePhotos(kept.length, setError), { fresh, reading } = pics;
   const main = kept[0] ? { key: kept[0].id, saved: kept[0] } : fresh[0] ? { key: fresh[0].key, fresh: fresh[0] } : null;
   // On for new photos. For photos already saved, it stays as it was.
-  const cut = useCutout(main, kept[0] ? !!kept[0].cutout : true), cutPath = useRef<{ file: Blob; path: string } | null>(null);
+  const cut = useCutout(gear ? null : main, kept[0] ? !!kept[0].cutout : true), cutPath = useRef<{ file: Blob; path: string } | null>(null);
   const set = <K extends keyof ItemFields>(k: K) => (x: ItemFields[K]) => setV((o) => ({ ...o, [k]: x }));
   const text = (k: 'description' | 'label_size' | 'fabric' | 'giver' | 'storage_location' | 'brand', max: number) => ({ value: v[k] ?? '', maxLength: max, onChange: (e: { target: { value: string } }) => set(k)(e.target.value) });
   const number = (k: 'tog' | 'room_min' | 'room_max') => ({ type: 'number', inputMode: 'decimal' as const, min: 0, value: v[k] ?? '', onChange: (e: { target: { value: string } }) => set(k)(e.target.value === '' ? null : Number(e.target.value)) });
@@ -42,8 +43,9 @@ export function ItemForm({ item, set: into, switcher }: { item?: Item; set?: str
       const { data, error } = await db.functions.invoke('describe-item', { body: { images } });
       if (error) return setAi((error as { context?: Response }).context?.status === 429 ? AI_LIMIT : AI_OFF);
       const d = data.draft;
+      if (gear) { setV((o) => ({ ...o, name: o.name || d.name, description: o.description || d.description || null, type: o.type || (d.type in O.GEAR ? d.type : ''), brand: o.brand || d.brand })); return setAi('done'); }
       // Only fills blanks, so nothing typed is lost. An unreadable label leaves size, fabric and brand empty.
-      setV((o) => ({ ...o, name: o.name || d.name, description: o.description || d.description || null, type: o.type || d.type || '', layer: o.layer ?? d.layer, warmth: o.warmth ?? d.warmth,
+      setV((o) => ({ ...o, name: o.name || d.name, description: o.description || d.description || null, type: o.type || (d.type in O.CLOTHES ? d.type : ''), layer: o.layer ?? d.layer, warmth: o.warmth ?? d.warmth,
         seasons: o.seasons.length ? o.seasons : d.seasons, colours: o.colours.length ? o.colours : d.colours, pattern: o.pattern ?? d.pattern, label_size: o.label_size || d.label_size,
         nz_size: o.nz_size ?? d.nz_size, fabric: o.fabric || d.fabric, brand: o.brand || d.brand, has_cords: o.has_cords || d.has_cords, is_bulky: o.is_bulky || d.is_bulky }));
       setAi('done');
@@ -56,8 +58,8 @@ export function ItemForm({ item, set: into, switcher }: { item?: Item; set?: str
     try {
       const clean = Object.fromEntries(Object.entries({ ...v, name: v.name.trim(), ...(blanket && { nz_size: null, layer: null }), ...(v.type === 'sleep_bag' ? {} : { tog: null, room_min: null, room_max: null }) }).map(([k, x]) => [k, typeof x === 'string' ? x.trim() || null : x]));
       for (const p of fresh) await uploadPhoto(p, household);
-      if (cut.on && cut.made && cutPath.current?.file !== cut.made.file) cutPath.current = { file: cut.made.file, path: await uploadCutout(cut.made.file, household) };
-      const cutout = !cut.on ? null : cut.made ? cutPath.current!.path : kept[0]?.cutout ?? null;
+      if (!gear && cut.on && cut.made && cutPath.current?.file !== cut.made.file) cutPath.current = { file: cut.made.file, path: await uploadCutout(cut.made.file, household) };
+      const cutout = gear || !cut.on ? null : cut.made ? cutPath.current!.path : kept[0]?.cutout ?? null;
       const r = created.current ? await db.from('items').update(clean).eq('id', id.current) : await db.from('items').insert({ ...clean, id: id.current, household_id: household });
       if (r.error) throw r.error;
       created.current = true;
@@ -81,15 +83,24 @@ export function ItemForm({ item, set: into, switcher }: { item?: Item; set?: str
 
   const waiting = busy || reading || cut.busy;
   const twins = v.type && v.name.trim() ? lookalikes(items.filter((i) => !v.set_id || i.set_id !== v.set_id), { ...v, name: v.name }, item?.id) : [];
-  return <><Top title={item ? 'Edit item' : 'Add an item'} action={item && <button className="round" form="item" aria-label="Save" disabled={waiting}><Icon name="disk" /></button>} /><main>{switcher}{!item && v.set_id && <p>For <b>{sets.find((s) => s.id === v.set_id)?.name}</b>. Shared details are filled in.</p>}<form id="item" onSubmit={save} className="form">
+  return <><Top title={item ? 'Edit item' : gear ? 'Add baby gear' : 'Add an item'} action={item && <button className="round" form="item" aria-label="Save" disabled={waiting}><Icon name="disk" /></button>} /><main>{switcher}{!item && v.set_id && <p>For <b>{sets.find((s) => s.id === v.set_id)?.name}</b>. Shared details are filled in.</p>}<form id="item" onSubmit={save} className="form">
     <section aria-label="Photos"><PhotoPicker pics={pics} kept={kept} onHide={hide} />
       <p className="hint">Up to 3 photos of one item. Include the label if you can. Keep your child out of the shot.</p>
       {cut.view}
       {kept.length + fresh.length > 0 && <div className="ai"><button type="button" className="outline" disabled={ai === 'busy'} onClick={draft}>{ai === 'busy' ? 'Looking at the photo…' : 'Fill in details from the photo'}</button>
-        <p role="status">{ai === 'done' ? `${item ? 'AI filled in the empty boxes it could.' : 'Drafted by AI.'} Check every detail before saving.${v.nz_size || blanket ? '' : ' The size couldn’t be read, so please add it.'}` : ai === 'idle' || ai === 'busy' ? `This sends the photo to Google’s AI. ${item ? 'It only fills in empty boxes. To get a new description, clear the old one first.' : 'You can also type the details yourself.'}` : ai}</p></div>}
+        <p role="status">{ai === 'done' ? `${item ? 'AI filled in the empty boxes it could.' : 'Drafted by AI.'} Check every detail before saving.${v.nz_size || blanket || gear ? '' : ' The size couldn’t be read, so please add it.'}` : ai === 'idle' || ai === 'busy' ? `This sends the photo to Google’s AI. ${item ? 'It only fills in empty boxes. To get a new description, clear the old one first.' : 'You can also type the details yourself.'}` : ai}</p></div>}
     </section>
-    <Field label="Name"><input required maxLength={80} value={v.name} onChange={(e) => set('name')(e.target.value)} placeholder="Strawberry bodysuit" /></Field>
-    <Field label="Type"><select required value={v.type} onChange={(e) => set('type')(e.target.value)}><option value="">Choose a type</option>{Object.entries(O.TYPE).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>
+    <Field label="Name"><input required maxLength={80} value={v.name} onChange={(e) => set('name')(e.target.value)} placeholder={gear ? 'Navy pram' : 'Strawberry bodysuit'} /></Field>
+    <Field label={gear ? 'What is it?' : 'Type'}><select required value={v.type} onChange={(e) => set('type')(e.target.value)}><option value="">{gear ? 'Choose one' : 'Choose a type'}</option>{Object.entries(TYPES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>
+    {gear ? <>
+      <Field label="Brand (optional)"><input {...text('brand', 60)} /></Field>
+      <Field label="Where it’s kept (optional)"><input {...text('storage_location', 80)} placeholder="Garage" /></Field>
+      <Field label="Who from (optional)"><input {...text('giver', 80)} placeholder="Nana" /></Field>
+      <Select label="Condition" value={v.condition} options={O.CONDITION} onChange={set('condition')} />
+      {children.length > 1 && <Select label="For" value={v.child_id} options={Object.fromEntries(children.map((c) => [c.id, c.nickname]))} blank="Anyone" onChange={set('child_id')} />}
+      <Field label="Note (optional)" hint={v.type === 'car_seat' ? 'Car seats have an expiry date on the label. It’s handy to write it here.' : undefined}><textarea rows={3} {...text('description', 400)} /></Field>
+      <Check label="Keepsake" checked={v.keepsake} onChange={set('keepsake')} />
+    </> : <>
     {blanket ? <Field label="Size (optional)" hint="Blankets are kept here with the clothes. They’re never picked for an outfit."><input {...text('label_size', 30)} placeholder="100 x 80 cm" /></Field> : <div className="two"><Select label="NZ size" value={v.nz_size && `_${v.nz_size}`} options={SIZE_OPTIONS} blank="Not known" onChange={(x) => set('nz_size')(x && x.slice(1))} />
       <Field label="Size on label"><input {...text('label_size', 30)} placeholder="3-6 months" /></Field></div>}
     {v.type === 'sleep_bag' && <Field label="TOG" hint="Copy this from the label. It’s left blank if you don’t know."><input {...number('tog')} max={5} step={0.1} /></Field>}
@@ -110,7 +121,8 @@ export function ItemForm({ item, set: into, switcher }: { item?: Item; set?: str
       {children.length > 0 && <Select label="For" value={v.child_id} options={Object.fromEntries(children.map((c) => [c.id, c.nickname]))} blank="Anyone" onChange={set('child_id')} />}
       <Check label="Favourite" checked={v.favourite} onChange={set('favourite')} /><Check label="Keepsake" checked={v.keepsake} onChange={set('keepsake')} />
     </details>
-    {twins.length > 0 && <p className="note" role="status"><b>You may already have this.</b> {twins.map((t) => t.name).join(', ')}: same type and size. You can still save it.</p>}
+    </>}
+    {twins.length > 0 && <p className="note" role="status"><b>You may already have this.</b> {twins.map((t) => t.name).join(', ')}: same type{gear ? '' : ' and size'}. You can still save it.</p>}
     {error && <p className="error" role="alert" ref={reveal}>{error}</p>}
     <button className="primary" disabled={waiting}>{busy ? 'Saving…' : cut.busy ? 'Removing the background…' : item ? 'Save changes' : 'Save item'}</button>
     {item && <button type="button" className="quiet" onClick={() => toItem(item.id)}>Cancel</button>}

@@ -38,7 +38,7 @@ export function SetForm({ switcher }: { switcher: ReactNode }) {
         nz_size: o.nz_size ?? d.nz_size, fabric: o.fabric || d.fabric || '', brand: o.brand || d.brand || '' }));
       // Pieces already typed stay as they are. The draft only takes the place of empty ones.
       setParts((o) => { const mine = o.filter((p) => !untouched(p)); if (mine.length) return o;
-        const got = d.pieces.map((x: Partial<Piece>) => ({ ...piece(), ...x, type: x.type ?? '' })); return got.length > 1 ? got : [...got, ...o].slice(0, 2); });
+        const got = d.pieces.map((x: Partial<Piece>) => ({ ...piece(), ...x, type: x.type && x.type in O.CLOTHES ? x.type : '' })); return got.length > 1 ? got : [...got, ...o].slice(0, 2); });
       setAi('done');
     } catch { setAi(AI_OFF); }
   };
@@ -64,7 +64,7 @@ export function SetForm({ switcher }: { switcher: ReactNode }) {
     <Field label="Set name"><input required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} placeholder="Bunny set" /></Field>
     <section className="pile"><h2>Pieces</h2><p className="hint">Each piece gets its own entry, so it can be washed, outgrown or lost by itself.</p>
       {parts.map((p, k) => <fieldset key={p.id} className="card left part"><legend>Piece {k + 1}</legend>
-        <Field label="Type"><select required value={p.type} onChange={(e) => change(p.id, { type: e.target.value })}><option value="">Choose a type</option>{Object.entries(O.TYPE).map(([t, l]) => <option key={t} value={t}>{l}</option>)}</select></Field>
+        <Field label="Type"><select required value={p.type} onChange={(e) => change(p.id, { type: e.target.value })}><option value="">Choose a type</option>{Object.entries(O.CLOTHES).map(([t, l]) => <option key={t} value={t}>{l}</option>)}</select></Field>
         <Field label="Name (optional)"><input maxLength={80} value={p.name} onChange={(e) => change(p.id, { name: e.target.value })} placeholder={called({ ...p, name: '' }) || 'Bunny set top'} /></Field>
         <Field label="Description"><textarea rows={2} maxLength={400} value={p.description} onChange={(e) => change(p.id, { description: e.target.value })} /></Field>
         <div className="two"><Select label="Fit" blank={null} value={p.fit} options={O.FIT} onChange={(x) => change(p.id, { fit: x })} /><Select label="Warmth" value={p.warmth} options={O.WARMTH} onChange={(x) => change(p.id, { warmth: x })} /></div>
@@ -113,7 +113,7 @@ export function SetPage({ id }: { id: string }) {
   };
   const join = async (i: Item) => { const { error } = await db.from('items').update({ set_id: id }).eq('id', i.id); if (error) return setError('That didn’t save. Try again.'); await reload(); say({ text: `${i.name} added to the set` }); };
   const wash = here.filter((i) => i.status === 'in_use'), dirty = here.filter((i) => i.status === 'in_wash');
-  const loose = items.filter((i) => !i.set_id && !O.isPast(i.status) && i.name.toLowerCase().includes(q.trim().toLowerCase()));
+  const loose = items.filter((i) => !i.set_id && !O.isGear(i) && !O.isPast(i.status) && i.name.toLowerCase().includes(q.trim().toLowerCase()));
   return <><Top title={s.name} /><main>
     {s.photos.length > 0 ? <div className="gallery" tabIndex={0} role="group" aria-label="Photos">{s.photos.map((p, k) => <Photo key={p} path={p} alt={`${s.name}, photo ${k + 1}`} />)}</div> : null}
     <div className="acts">{wash.length > 0 && <button className="primary" disabled={busy} onClick={() => move(wash, 'in_wash', null)}>Put set in the wash</button>}{dirty.length > 0 && <button className={wash.length ? 'outline' : 'primary'} disabled={busy} onClick={() => move(dirty, 'in_use', null)}>Mark set clean</button>}

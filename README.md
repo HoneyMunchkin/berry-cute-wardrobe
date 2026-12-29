@@ -1,6 +1,6 @@
 # Berry Cute Wardrobe
 
-A private, installable web app for keeping track of a child's clothes. This repository holds code only: no photos, names, emails or keys.
+A private, installable web app for keeping track of a child's clothes, baby gear and gift cards. This repository holds code only: no photos, names, emails or keys.
 
 - `src`: the app. `supabase/migrations`: the database rules. `supabase/functions`: the photo helper.
 - `supabase/setup/household.sql`: links the two logins to one household. Emails are typed in the dashboard, never saved here.

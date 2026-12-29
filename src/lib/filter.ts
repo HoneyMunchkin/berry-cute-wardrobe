@@ -19,6 +19,6 @@ export function matches(i: Item, f: Filters): boolean {
   return f.q.toLowerCase().split(/\s+/).every((w) => text.includes(w))
     && one(f.size, i.nz_size) && one(f.type, i.type) && one(f.status, i.status) && one(f.fit, i.fit) && one(f.warmth, i.warmth) && one(f.layer, i.layer)
     && any(f.seasons, i.seasons) && any(f.colours, i.colours) && one(f.pattern, i.pattern) && any(f.occasions, i.occasions) && one(f.condition, i.condition)
-    && one(f.source, i.source) && f.marks.every((m) => (m === 'no_size' ? !i.nz_size && i.type !== 'blanket' : i[m as 'favourite']));
+    && one(f.source, i.source) && f.marks.every((m) => (m === 'no_size' ? !i.nz_size && i.type !== 'blanket' && !O.isGear(i) : i[m as 'favourite']));
 }
 export const countFilters = (f: Filters) => Object.values(f).reduce((n, v) => n + (Array.isArray(v) ? v.length : 0), 0);

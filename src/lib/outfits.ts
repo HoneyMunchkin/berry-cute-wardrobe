@@ -1,4 +1,4 @@
-import { OWNED } from './options';
+import { isGear, OWNED } from './options';
 import type { Item } from './types';
 import type { Weather } from './weather';
 
@@ -38,7 +38,7 @@ const NEUTRAL = ['white', 'cream', 'grey', 'black', 'brown'];
 /** Owned, clean, fits now, and allowed for this place. */
 export function allowed(i: Item, where: Where, hot = false): boolean {
   if (i.status !== 'in_use' || !(i.status in OWNED) || i.archived_at || !['fits_now', 'nearly_outgrown'].includes(i.fit ?? '') || i.condition === 'needs_repair') return false;
-  if (['bib', 'accessory', 'swimwear', 'blanket'].includes(i.type)) return false;
+  if (isGear(i) || ['bib', 'accessory', 'swimwear', 'blanket'].includes(i.type)) return false;
   if (hot && i.warmth === 'warm') return false;
   if (where === 'sleep') return ['singlet', 'bodysuit', 'onesie', 'sleepwear', 'bottoms', 'sleep_bag', 'socks'].includes(i.type) && !i.has_cords && !i.is_bulky && !isSynthetic(i);
   if (i.type === 'sleep_bag' || i.type === 'sleepwear' && !i.occasions.some((o) => o !== 'sleep')) return false;

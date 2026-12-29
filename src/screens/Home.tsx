@@ -1,5 +1,5 @@
 import { useStore } from '../lib/store';
-import { isPast } from '../lib/options';
+import { isGear, isPast } from '../lib/options';
 import { ageText, suggestSize } from '../lib/sizes';
 import { Today } from './Today';
 import { go, Icon, Strawberry } from '../ui';
@@ -7,7 +7,7 @@ import { go, Icon, Strawberry } from '../ui';
 export function Home() {
   const { child, children, pickChild, items, measurements } = useStore();
   const size = child && suggestSize(child, measurements.find((m) => m.child_id === child.id));
-  const owned = items.filter((i) => !isPast(i.status) && (!child || !i.child_id || i.child_id === child.id));
+  const owned = items.filter((i) => !isGear(i) && !isPast(i.status) && (!child || !i.child_id || i.child_id === child.id));
   return <>
     <header className="gingham"><div className="bar brand"><Strawberry /><div><h1>Berry Cute Wardrobe</h1>
       <p>{child ? `${child.nickname}, ${ageText(child)}${size ? `, size ${size.size}` : ''}` : 'Add your child to begin'}</p></div>

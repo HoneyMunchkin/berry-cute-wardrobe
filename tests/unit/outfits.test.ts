@@ -10,7 +10,7 @@ const it_ = (name: string, type: string, more: Partial<Item> = {}): Item => ({ i
   keepsake: false, has_cords: false, is_bulky: false, status: 'in_use', status_date: '2026-12-01', status_note: null, archived_at: null, created_at: '', ...more });
 const drawer = [it_('White singlet', 'singlet', { warmth: 'light' }), it_('Stripe bodysuit', 'bodysuit', { warmth: 'light' }), it_('Plain bodysuit', 'bodysuit', { warmth: 'light' }), it_('Floral romper', 'onesie', { warmth: 'light' }), it_('Sage onesie', 'onesie', { warmth: 'medium' }),
   it_('Mustard jumper', 'top', { warmth: 'warm' }), it_('Merino cardigan', 'top', { warmth: 'medium' }), it_('Leggings', 'bottoms'), it_('Puffer', 'outerwear', { warmth: 'warm', is_bulky: true }), it_('Rain suit', 'outerwear', { warmth: 'medium' }),
-  it_('Sunhat', 'hat', { warmth: 'light' }), it_('Wool beanie', 'hat', { warmth: 'warm' }), it_('Bib', 'bib'), it_('Muslin wrap', 'blanket'), it_('Headband', 'accessory'), it_('Booties', 'socks'), it_('Mittens', 'mittens'),
+  it_('Sunhat', 'hat', { warmth: 'light' }), it_('Wool beanie', 'hat', { warmth: 'warm' }), it_('Bib', 'bib'), it_('Muslin wrap', 'blanket'), it_('Sample pram', 'pram'), it_('Sample toy', 'toy'), it_('Headband', 'accessory'), it_('Booties', 'socks'), it_('Mittens', 'mittens'),
   it_('Cotton sleepsuit', 'sleepwear', { warmth: 'light' }), it_('Fleece sleepsuit', 'sleepwear', { fabric: 'Polar fleece', warmth: 'warm' }), it_('Ribbon nightie', 'sleepwear', { has_cords: true }),
   it_('Light bag', 'sleep_bag', { tog: 1, room_min: 20, room_max: 24 }), it_('Warm bag', 'sleep_bag', { tog: 2.5, room_min: 16, room_max: 20 }),
   it_('In the wash top', 'top', { status: 'in_wash' }), it_('Donated dress', 'dress', { status: 'donated' }), it_('Too big onesie', 'onesie', { fit: 'too_big' }), it_('Outgrown onesie', 'onesie', { fit: 'outgrown' })];
@@ -32,7 +32,7 @@ describe('the four situations you asked for', () => {
   it('newborn sleep: bedroom only, no hat, bib, headband, cords, fleece or bulky clothes', () => {
     const q = ask({ where: 'sleep', feels: 20, months: 0, weather: sky({ feels: -2, rain: true }) }), r = suggest(q);
     expect(r.ideas).toHaveLength(3);
-    for (const i of r.ideas) for (const { item } of i.pieces) { expect(['hat', 'bib', 'accessory', 'blanket', 'outerwear', 'mittens', 'top']).not.toContain(item.type); expect(['Fleece sleepsuit', 'Ribbon nightie']).not.toContain(item.name); }
+    for (const i of r.ideas) for (const { item } of i.pieces) { expect(['hat', 'bib', 'accessory', 'blanket', 'pram', 'toy', 'outerwear', 'mittens', 'top']).not.toContain(item.type); expect(['Fleece sleepsuit', 'Ribbon nightie']).not.toContain(item.name); }
     for (const t of types(q)) { expect(t).toContain('sleep_bag'); expect(torso(t)).toBe(1); }
     expect(r.why).toContain('20° bedroom, not the weather'); expect(r.source).toBe('sleep');
     // Freezing or boiling outside makes no difference.

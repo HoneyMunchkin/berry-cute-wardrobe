@@ -280,7 +280,7 @@ describe('database checks', () => {
       expect((await a.full.from('items').insert(newItem(a, bad))).error?.code, JSON.stringify(bad)).toBe('23514');
     for (const bad of [{ balance: 51 }, { balance: -1 }, { amount: 0, balance: 0 }, { shop: ' ' }, { note: 'x'.repeat(201) }, { expires_on: '1900-01-01' }])
       expect((await a.full.from('gift_cards').insert({ household_id: a.household, shop: 'X', amount: 50, balance: 50, ...bad })).error?.code, JSON.stringify(bad)).toBe('23514');
-    expect((await a.full.from('items').insert(newItem(a, { type: 'blanket' }))).error).toBeNull(); expect((await a.full.from('items').insert(newItem(a, { type: 'curtain' }))).error?.code).toBe('23514');
+    expect((await a.full.from('items').insert(newItem(a, { type: 'blanket' }))).error).toBeNull(); expect((await a.full.from('items').insert(newItem(a, { type: 'pram', fit: null }))).error).toBeNull(); expect((await a.full.from('items').insert(newItem(a, { type: 'curtain' }))).error?.code).toBe('23514');
   });
 });
 void admin;
