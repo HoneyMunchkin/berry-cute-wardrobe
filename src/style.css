@@ -98,3 +98,4 @@ body{background:var(--cream) url(./assets/paint/paper.webp) 0 0/480px}
 .weather span{text-wrap:balance}
 .card.fit{background:none;box-shadow:none;border:0 solid transparent;border-image:url(./assets/paint/swash.webp) 60 fill/34px/6px stretch;border-radius:0;padding:16px 12px 24px}
 .acts .outline{padding:8px 6px}
+.cut-view .photo{background:none}
