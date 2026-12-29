@@ -25,6 +25,8 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with: { node-version: 22, cache: npm }
+      # Keeps other programs on GitHub's machine from borrowing the ports the test database uses.
+      - run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
       - run: npm ci
       - run: npm run local:start
       - run: npm run test:security
