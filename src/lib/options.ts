@@ -1,17 +1,13 @@
 // Every choice in the app. The database has matching checks, so change both together.
 type Opts = Record<string, string>;
 export const SIZES = ['0000000','000000','00000','0000','000','00','0','1','2','3','4','5','6','7','8','9','10','12','14','16'];
-export const CLOTHES: Opts = { bodysuit: 'Bodysuit', romper: 'Romper', sleepsuit: 'Sleepsuit', singlet: 'Singlet', top: 'Top', bottoms: 'Bottoms', dress: 'Dress',
+export const CLOTHES: Opts = { bodysuit: 'Bodysuit', romper: 'Romper', sleepsuit: 'Sleepsuit', onesie: 'Onesie', singlet: 'Singlet', top: 'Top', bottoms: 'Bottoms', dress: 'Dress',
   sleepwear: 'Other sleepwear', sleep_bag: 'Sleep bag', outerwear: 'Outerwear', swimwear: 'Swimwear', socks: 'Socks', shoes: 'Shoes', hat: 'Hat',
   bib: 'Bib', mittens: 'Mittens', accessory: 'Accessory', blanket: 'Baby blanket' };
 // Everything that isn't worn. These skip sizes, fit and outfits.
 export const GEAR: Opts = { pram: 'Pram or stroller', car_seat: 'Car seat or capsule', carrier: 'Baby carrier', cot: 'Cot or bassinet', chair: 'High chair or bouncer',
   feeding: 'Feeding', bathing: 'Bath and changing', safety: 'Health and safety', toy: 'Toy', book: 'Book', other: 'Something else' };
 export const TYPE: Opts = { ...CLOTHES, ...GEAR };
-/** "Onesie" was a type once. Those items become a sleepsuit if their name says so, or a romper. */
-export const retype = <T extends { type: string; name: string }>(i: T): T => i.type !== 'onesie' ? i : { ...i, type: /sleep|foot|zip|pyjama|pajama|\bpjs?\b/i.test(i.name) ? 'sleepsuit' : 'romper' };
-/** A sleepsuit covers the feet unless its name says it doesn't. */
-export const hasFeet = (i: { type: string; name: string }) => i.type === 'sleepsuit' && !/foot[\s-]?less|(no|without) feet/i.test(i.name);
 export const isGear = (i: { type: string }) => i.type in GEAR;
 export const LAYER: Opts = { base: 'Base', middle: 'Middle', outer: 'Outer' };
 export const WARMTH: Opts = { light: 'Light', medium: 'Medium', warm: 'Warm' };

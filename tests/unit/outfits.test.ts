@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { allowed, guessYours, lineRows, suggest, swaps, warnings, type Ask } from '../../src/lib/outfits';
-import * as O from '../../src/lib/options';
 import { tidyMask } from '../../src/lib/mask';
 import type { Item } from '../../src/lib/types';
 import { picture, readWeather, sky as words, type Weather } from '../../src/lib/weather';
@@ -9,7 +8,7 @@ let n = 0;
 const it_ = (name: string, type: string, more: Partial<Item> = {}): Item => ({ id: `i${String(++n).padStart(2, '0')}`, household_id: 'h', child_id: null, name, type, description: null, nz_size: '000', label_size: null, layer: null, warmth: null, tog: null,
   room_min: null, room_max: null, seasons: [], colours: [], pattern: null, fabric: null, occasions: [], fit: 'fits_now', condition: 'good', source: null, giver: null, cost: null, storage_location: null, brand: null, quantity: 1, set_id: null, favourite: false,
   keepsake: false, has_cords: false, is_bulky: false, status: 'in_use', status_date: '2026-12-01', status_note: null, archived_at: null, created_at: '', ...more });
-const drawer = [it_('White singlet', 'singlet', { warmth: 'light' }), it_('Stripe bodysuit', 'bodysuit', { warmth: 'light' }), it_('Plain bodysuit', 'bodysuit', { warmth: 'light' }), it_('Floral romper', 'romper', { warmth: 'light' }), it_('Sage footless sleepsuit', 'sleepsuit', { warmth: 'medium' }),
+const drawer = [it_('White singlet', 'singlet', { warmth: 'light' }), it_('Stripe bodysuit', 'bodysuit', { warmth: 'light' }), it_('Plain bodysuit', 'bodysuit', { warmth: 'light' }), it_('Floral romper', 'romper', { warmth: 'light' }), it_('Sage onesie', 'onesie', { warmth: 'medium' }),
   it_('Mustard jumper', 'top', { warmth: 'warm' }), it_('Merino cardigan', 'top', { warmth: 'medium' }), it_('Leggings', 'bottoms'), it_('Puffer', 'outerwear', { warmth: 'warm', is_bulky: true }), it_('Rain suit', 'outerwear', { warmth: 'medium' }),
   it_('Sunhat', 'hat', { warmth: 'light' }), it_('Wool beanie', 'hat', { warmth: 'warm' }), it_('Bib', 'bib'), it_('Muslin wrap', 'blanket'), it_('Sample pram', 'pram'), it_('Sample toy', 'toy'), it_('Headband', 'accessory'), it_('Booties', 'socks'), it_('Mittens', 'mittens'),
   it_('Cotton sleepsuit', 'sleepwear', { warmth: 'light' }), it_('Fleece sleepsuit', 'sleepwear', { fabric: 'Polar fleece', warmth: 'warm' }), it_('Ribbon nightie', 'sleepwear', { has_cords: true }),
@@ -19,7 +18,7 @@ const sky = (o: Partial<Weather>): Weather => ({ feels: 16, high: 20, low: 14, u
 const ask = (o: Partial<Ask>): Ask => { const q = { where: 'outdoors', feels: 16, weather: sky({}), months: 4, nickname: 'Pip', items: drawer, month: 11, ...o } as Ask; return { ...q, yours: o.yours ?? guessYours(q.where, q.feels) }; };
 const names = (q: Ask) => suggest(q).ideas.map((i) => i.pieces.map((p) => p.item.name));
 const types = (q: Ask) => suggest(q).ideas.map((i) => i.pieces.map((p) => p.item.type));
-const torso = (t: string[]) => t.filter((x) => ['singlet', 'bodysuit', 'romper', 'sleepsuit', 'sleepwear', 'dress', 'top', 'outerwear'].includes(x)).length;
+const torso = (t: string[]) => t.filter((x) => ['singlet', 'bodysuit', 'romper', 'sleepsuit', 'onesie', 'sleepwear', 'dress', 'top', 'outerwear'].includes(x)).length;
 
 describe('removing a background', () => {
   const draw = (f: (x: number, y: number) => number) => Float32Array.from({ length: 400 }, (_, p) => f(p % 20, Math.floor(p / 20)));
@@ -101,13 +100,11 @@ describe('other rules', () => {
   });
   it('warns about cords and fleece that are showing', () => expect(warnings([{ slot: 'torso', item: it_('Ribbon dress', 'dress', { has_cords: true, fabric: 'polyester' }) }])).toHaveLength(2));
 });
-it('sorts old onesies by name, and knows when feet are covered', () => {
-  const as = (name: string) => O.retype({ name, type: 'onesie' }).type;
-  for (const n of ['Zip onesie', 'Footless onesie', 'Pink sleepsuit', 'Winter PJs']) expect(as(n)).toBe('sleepsuit'); expect(as('Floral onesie')).toBe('romper'); expect(O.retype({ name: 'Sleepy top', type: 'top' }).type).toBe('top'); expect(O.TYPE.onesie).toBeUndefined();
-  for (const [n, f] of [['Striped sleepsuit', true], ['Footless sleepsuit', false], ['foot-less zip suit', false], ['Sleepsuit without feet', false]] as [string, boolean][]) expect(O.hasFeet({ name: n, type: 'sleepsuit' })).toBe(f);
-  const cold = (n: string) => suggest({ ...ask({ feels: 9, weather: sky({ feels: 9 }) }), items: [it_(n, 'sleepsuit'), it_('Socks', 'socks')] }).ideas[0].pieces.some((p) => p.item.type === 'socks');
-  expect(cold('Striped sleepsuit')).toBe(false); expect(cold('Footless sleepsuit')).toBe(true);
-  expect(allowed(it_('Romper', 'romper'), 'sleep')).toBe(false); expect(allowed(it_('Sleepsuit', 'sleepsuit'), 'sleep')).toBe(true);
+it('knows a sleepsuit covers the feet and a onesie does not', () => {
+  const cold = (type: string) => suggest({ ...ask({ feels: 9, weather: sky({ feels: 9 }) }), items: [it_('Suit', type), it_('Socks', 'socks')] }).ideas[0].pieces.some((p) => p.item.type === 'socks');
+  expect(cold('sleepsuit')).toBe(false); expect(cold('onesie')).toBe(true); expect(cold('romper')).toBe(true);
+  const missing = (type: string) => suggest({ ...ask({ feels: 9, weather: sky({ feels: 9 }) }), items: [it_('Suit', type)] }).ideas[0].missing.includes('Socks or booties'); expect(missing('sleepsuit')).toBe(false); expect(missing('onesie')).toBe(true);
+  for (const [type, ok] of [['romper', false], ['sleepsuit', true], ['onesie', true]] as [string, boolean][]) expect(allowed(it_('Suit', type), 'sleep')).toBe(ok);
 });
 it('picks a picture that agrees with the words', () => {
   for (const [o, p, w] of [[{ code: 0 }, 'sun', 'Dry'], [{ code: 2 }, 'suncloud', 'Dry'], [{ code: 3 }, 'cloud', 'Dry'], [{ code: 0, night: true }, 'moon', 'Dry'], [{ code: 2, night: true }, 'mooncloud', 'Dry'], [{ code: 1, wind: 45 }, 'wind', 'Dry, very windy'],

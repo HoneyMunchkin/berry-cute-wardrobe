@@ -233,12 +233,11 @@ it('changes the picture beside the weather', async () => {
   }
   await open(was);
 });
-it('offers romper and sleepsuit, and sorts an old onesie', async () => {
-  sql("update public.items set type = 'onesie' where name = 'Cotton sleepsuit'"); await page.goto('about:blank'); await page.goto(`${SITE}#/clothes`);
-  await page.locator('.grid a').filter({ hasText: 'Cotton sleepsuit' }).click(); await page.getByRole('heading', { name: 'History' }).waitFor(); await page.locator('dd').getByText('Sleepsuit', { exact: true }).waitFor(); expect(await page.getByText('Onesie').count()).toBe(0);
-  await page.getByRole('button', { name: 'Edit details' }).click(); const type = page.getByLabel('Type', { exact: false }).first(); expect(await type.inputValue()).toBe('sleepsuit'); await page.getByText('Put “footless” in the name').waitFor();
-  const offered = await type.locator('option').allInnerTexts(); expect(offered).toEqual(expect.arrayContaining(['Bodysuit', 'Romper', 'Sleepsuit', 'Other sleepwear'])); expect(offered).not.toContain('Onesie');
-  await type.scrollIntoViewIfNeeded(); await shot('60-type'); await fits();
+it('offers romper, sleepsuit and onesie, and says which has feet', async () => {
+  await page.goto(`${SITE}#/clothes`); await page.locator('.grid a').filter({ hasText: 'Cotton sleepsuit' }).click(); await page.getByRole('heading', { name: 'History' }).waitFor(); await page.getByRole('button', { name: 'Edit details' }).click();
+  const type = page.getByLabel('Type', { exact: false }).first(); await page.getByText('If it has no feet, choose Onesie').waitFor(); expect(await type.locator('option').allInnerTexts()).toEqual(expect.arrayContaining(['Bodysuit', 'Romper', 'Sleepsuit', 'Onesie', 'Other sleepwear']));
+  await type.selectOption('onesie'); await page.getByText('Like a sleepsuit, but with no feet').waitFor(); await type.scrollIntoViewIfNeeded(); await shot('60-type'); await fits();
+  await page.getByRole('button', { name: 'Save', exact: true }).click(); await page.locator('dd').getByText('Onesie', { exact: true }).waitFor(); expect(sql("select type from public.items where name = 'Cotton sleepsuit'")).toBe('onesie');
 });
 it('keeps baby gear apart from the clothes, with a short form', async () => {
   await page.goto(`${SITE}#/clothes`); await page.locator('.grid a').first().waitFor(); const clothes = await page.locator('.grid .name').count();

@@ -1,7 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { db } from './supabase';
 import type { Child, GiftCard, Item, Measurement, Outfit, OutfitItem, Photo, SetRow, Wear } from './types';
-import { retype } from './options';
 import type { Place } from './weather';
 
 type Toast = { text: string; undo?: () => void } | null;
@@ -66,7 +65,7 @@ export function StoreProvider({ children: view, onNoHousehold }: { children: Rea
     return {
       household: data.household, children: kids, child: kids.find((c) => c.id === childId) ?? kids[0] ?? null,
       pickChild: (id) => { localStorage.setItem('bcw.child', id); setChildId(id); },
-      measurements: data.measurements, items: data.items.filter((i) => !i.archived_at).map((i) => ({ ...retype(i), photo: photos.get(i.id)?.[0]?.path ?? data.sets.find((s) => s.id === i.set_id)?.photos[0], cut: photos.get(i.id)?.[0]?.cutout ?? undefined })), photos,
+      measurements: data.measurements, items: data.items.filter((i) => !i.archived_at).map((i) => ({ ...i, photo: photos.get(i.id)?.[0]?.path ?? data.sets.find((s) => s.id === i.set_id)?.photos[0], cut: photos.get(i.id)?.[0]?.cutout ?? undefined })), photos,
       settings: data.settings, giftCards: data.giftCards, sets: data.sets, outfits: data.outfits, outfitItems: data.outfitItems,
       wears: data.wears.flatMap((w) => { const o = data.outfits.find((x) => x.id === w.outfit_id); return o ? [{ ...w, child_id: o.child_id, place: o.place, items: data.outfitItems.filter((x) => x.outfit_id === o.id).map((x) => x.item_id) }] : []; }), reload, toast, say,
       putItem: (i) => setData((d) => d && ({ ...d, items: d.items.some((x) => x.id === i.id) ? d.items.map((x) => (x.id === i.id ? i : x)) : [i, ...d.items] })),
