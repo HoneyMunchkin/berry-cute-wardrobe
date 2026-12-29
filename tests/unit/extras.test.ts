@@ -2,6 +2,7 @@ import { expect, it, vi } from 'vitest';
 vi.mock('../../src/lib/supabase', () => ({ db: {}, BUCKET: 'wardrobe' }));
 import { cell, lock, unlock, type Contents } from '../../src/lib/backup';
 import { gaps, lookalikes, maybeOutgrown } from '../../src/lib/planning';
+import { sorted } from '../../src/lib/sort';
 import type { Item } from '../../src/lib/types';
 
 const thing = (name: string, type: string, nz_size: string, more: Partial<Item> = {}) => ({ id: name, name, type, nz_size, status: 'in_use', fit: 'fits_now', condition: 'good', quantity: 1, colours: [], pattern: null, ...more }) as unknown as Item;
@@ -23,4 +24,9 @@ it('locks a backup so only the right password and an undamaged file open it', as
   const u = await unlock(f, 'right words here'); expect(u.contents).toEqual(c); expect([...u.photos.get('h/b.jpg')!]).toEqual([4, 5]);
   await expect(unlock(f, 'wrong')).rejects.toThrow('wrong_password'); bytes[60] ^= 1; await expect(unlock(new Blob([bytes]), 'right words here')).rejects.toThrow('wrong_password');
   await expect(unlock(new Blob(['x'.repeat(99)]), 'x')).rejects.toThrow('not_backup');
+});
+it('sorts by date added, name, and size from youngest up', () => {
+  const at = (name: string, nz_size: string | null, day: number) => thing(name, 'top', nz_size as string, { created_at: `2026-12-0${day}T00:00:00Z` }), order = (by: Parameters<typeof sorted>[1]) => sorted([at('banana', '1', 1), at('Apple', '0000', 3), at('cherry', null, 4), at('Top 10', '00000', 5), at('Top 2', '1', 2)], by).map((i) => i.name);
+  expect(order('newest')).toEqual(['Top 10', 'cherry', 'Apple', 'Top 2', 'banana']); expect(order('oldest')).toEqual(['banana', 'Top 2', 'Apple', 'cherry', 'Top 10']);
+  expect(order('name')).toEqual(['Apple', 'banana', 'cherry', 'Top 2', 'Top 10']); expect(order('age')).toEqual(['Top 10', 'Apple', 'banana', 'Top 2', 'cherry']);
 });

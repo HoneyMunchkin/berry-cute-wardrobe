@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { countFilters, MARKS, matches, NO_FILTERS, type Filters } from '../lib/filter';
 import * as O from '../lib/options';
+import { isSort, SORTS, sorted, type Sort } from '../lib/sort';
 import { setStatus, useStore } from '../lib/store';
 import type { Item } from '../lib/types';
 import { fromList, remember } from './Flip';
@@ -25,7 +26,8 @@ export function Clothes({ past, query }: { past?: boolean; query: URLSearchParam
   useLayoutEffect(() => { scrollTo(0, places.get(here) ?? 0); }, [here]);
   const [open, setOpen] = useState(false);
   const pool = useMemo(() => items.filter((i) => O.isPast(i.status) === !!past && (!child || !i.child_id || i.child_id === child.id)), [items, past, child]);
-  const shown = pool.filter((i) => matches(i, f)), n = countFilters(f);
+  const [sort, setSort] = useState<Sort>(() => { const s = localStorage.getItem('bcw.sort'); return isSort(s) ? s : 'newest'; });
+  const shown = sorted(pool.filter((i) => matches(i, f)), sort), n = countFilters(f);
   const set = (k: keyof Filters) => (v: string[]) => setF({ ...f, [k]: v });
   const sizes = Object.fromEntries(O.SIZES.filter((s) => pool.some((i) => i.nz_size === s)).map((s) => [`_${s}`, s]));
 
@@ -48,8 +50,9 @@ export function Clothes({ past, query }: { past?: boolean; query: URLSearchParam
     <main>
       {pool.length > 0 && <div className="find"><label><Icon name="search" size={22} /><input type="search" aria-label="Search clothes" placeholder="Search name, brand, fabric" value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} /></label>
         <button className="outline" onClick={() => setOpen(true)}>Filter{n > 0 && ` (${n})`}</button></div>}
-      {pool.length > 0 && <p className="count" role="status">{shown.length === pool.length ? `${pool.length} ${pool.length === 1 ? 'item' : 'items'}` : `${shown.length} of ${pool.length} items`}
-        {(n > 0 || f.q) && <button className="link" onClick={() => setF(NO_FILTERS)}>Clear</button>}</p>}
+      {pool.length > 0 && <div className="count"><p role="status">{shown.length === pool.length ? `${pool.length} ${pool.length === 1 ? 'item' : 'items'}` : `${shown.length} of ${pool.length} items`}
+        {(n > 0 || f.q) && <button className="link" onClick={() => setF(NO_FILTERS)}>Clear</button>}</p>
+        <select aria-label="Sort by" value={sort} onChange={(e) => { const s = e.target.value as Sort; setSort(s); localStorage.setItem('bcw.sort', s); scrollTo(0, 0); }}>{Object.entries(SORTS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></div>}
       {pool.length === 0 && <section className="card empty"><h2>{past ? 'No past items' : 'No clothes yet'}</h2><p>{past ? 'Items you give away, donate, sell, throw out or lose are kept here with their history.' : 'Add an item to start the wardrobe.'}</p>
         {!past && <button className="primary" onClick={() => go('/add')}>Add an item</button>}</section>}
       {pool.length > 0 && shown.length === 0 && <section className="card empty"><h2>Nothing matches</h2><p>Try fewer filters or a different word.</p></section>}
