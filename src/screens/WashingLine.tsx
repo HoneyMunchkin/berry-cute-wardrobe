@@ -1,11 +1,10 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { lineRows } from '../lib/outfits';
-import { Strawberry } from '../ui';
 
 const SAG = 14, sag = (t: number) => SAG * 4 * t * (1 - t);
 
 /** A strawberry peg. */
-const Peg = () => <span className="peg"><Strawberry size={28} /></span>;
+const Peg = () => <span className="peg"><span className="paint peg-art" /></span>;
 
 const at = (x: number, top: number) => ({ left: `${x * 100}%`, top: 8 + sag(x) + top });
 const Leaf = ({ x, flip }: { x: number; flip?: boolean }) => <span className={`leaf${flip ? ' flip' : ''}`} aria-hidden="true" style={at(x, flip ? -1 : -15)} />;

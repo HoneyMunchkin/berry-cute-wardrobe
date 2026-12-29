@@ -20,7 +20,7 @@ export const Icon = ({ name, size = 26, fill }: { name: keyof typeof ICONS; size
   <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill={fill ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
     {ICONS[name].map((d) => <path key={d} d={d} />)}</svg>;
 
-/** The app's cartoon strawberry, in watercolour. A background, so it never waits on a photo. */
+/** The app's strawberry. A background, so it never waits on a photo. */
 export const Strawberry = ({ size = 38 }: { size?: number }) => <span className="berry" aria-hidden="true" style={{ width: size, height: Math.round((size * 44) / 38) }} />;
 
 export function Photo({ path, alt, none = 'No photo yet' }: { path?: string; alt: string; none?: string }) {
