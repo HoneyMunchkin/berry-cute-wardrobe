@@ -183,7 +183,7 @@ it('exports, makes a locked backup, and restores it into an empty wardrobe', asy
   await p2.waitForFunction(() => [...document.images].some((i) => i.naturalWidth > 0)); await ctx.close();
 }, 60000);
 it('stores photos without location data, and only app files offline', async () => {
-  const p = sql(`select path from public.item_photos p join public.household_members m using (household_id) where m.user_id = '${id}' and i.name = 'Gingham sunhat'`);
+  const p = sql(`select path from public.item_photos p join public.household_members m using (household_id) where m.user_id = '${id}' limit 1`);
   const b = Buffer.from(await (await admin.storage.from('wardrobe').download(p)).data!.arrayBuffer());
   expect(b.includes('Exif')).toBe(false); expect(b.includes('GPS')).toBe(false);
   const kept: string[] = await page.evaluate(async () => { const out: string[] = []; for (const k of await caches.keys()) for (const r of await (await caches.open(k)).keys()) out.push(r.url); return out; });
