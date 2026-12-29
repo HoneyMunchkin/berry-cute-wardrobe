@@ -13,6 +13,7 @@ const ICONS = {
   search: ['M3 10a7 7 0 1 0 14 0a7 7 0 1 0-14 0', 'm21 21l-6-6'],
   heart: ['M19.5 12.572l-7.5 7.428l-7.5-7.428a5 5 0 1 1 7.5-6.566a5 5 0 1 1 7.5 6.572'],
   hanger: ['M14 6a2 2 0 1 0-4 0c0 1.667.67 3 2 4h-.008l7.971 4.428a2 2 0 0 1 1.029 1.749V17a2 2 0 0 1-2 2h-14a2 2 0 0 1-2-2v-.823a2 2 0 0 1 1.029-1.749L11.992 10'],
+  save: ['M18 7v14l-6-4l-6 4V7a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4z'], refresh: ['M20 11A8.1 8.1 0 0 0 4.5 9M4 5v4h4', 'M4 13a8.1 8.1 0 0 0 15.5 2M20 19v-4h-4'],
   camera: ['M5 7h1a2 2 0 0 0 2-2a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1a2 2 0 0 0 2 2h1a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2', 'M9 13a3 3 0 1 0 6 0a3 3 0 0 0-6 0'],
 };
 export const Icon = ({ name, size = 26, fill }: { name: keyof typeof ICONS; size?: number; fill?: boolean }) =>
@@ -25,7 +26,7 @@ export const Strawberry = ({ size = 38 }: { size?: number }) =>
     <path d="M19 13c-5 1-9-1-11-4 4-1 7-1 9 0-1-3 0-6 2-8 2 2 3 5 2 8 2-1 5-1 9 0-2 3-6 5-11 4z" fill="#7F9F78" />
     <g fill="#FCE8A8">{[[12, 20], [26, 20], [19, 24], [13, 29], [25, 29], [19, 34]].map(([x, y]) => <ellipse key={`${x}${y}`} cx={x} cy={y} rx="1.3" ry="2" />)}</g></svg>;
 
-export function Photo({ path, alt }: { path?: string; alt: string }) {
+export function Photo({ path, alt, none = 'No photo yet' }: { path?: string; alt: string; none?: string }) {
   const box = useRef<HTMLSpanElement>(null), tries = useRef(0);
   const [src, setSrc] = useState(''), [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -42,7 +43,7 @@ export function Photo({ path, alt }: { path?: string; alt: string }) {
   }, [path]);
   const retry = () => { if (!path || tries.current++) return setFailed(true); photoUrl(path, true).then(setSrc, () => setFailed(true)); };
   return <span ref={box} className={`photo${path ? '' : ' none'}`}>
-    {src && !failed ? <img src={src} alt={alt} onError={retry} referrerPolicy="no-referrer" /> : !path ? <span>No photo yet</span> : failed ? <span>Photo didn’t load</span> : null}
+    {src && !failed ? <img src={src} alt={alt} onError={retry} referrerPolicy="no-referrer" /> : !path ? <span>{none}</span> : failed ? <span>Photo didn’t load</span> : null}
   </span>;
 }
 

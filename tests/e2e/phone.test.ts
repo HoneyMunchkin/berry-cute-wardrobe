@@ -16,7 +16,7 @@ const fits = async () => expect(await page.evaluate(() => document.documentEleme
 let sky: any = { feels: 16, high: 22, low: 11, uv: 9, rain: 0, wind: 22 };
 const forecast = () => { const t0 = Math.floor(Date.now() / 1000), fill = (v: number) => Array(48).fill(v); return { current: { apparent_temperature: sky.feels, precipitation: sky.rain ? 1 : 0, weather_code: 1, wind_speed_10m: sky.wind },
   daily: { temperature_2m_max: [sky.high], temperature_2m_min: [sky.low] }, hourly: { time: fill(0).map((_, i) => t0 + i * 3600), uv_index: fill(sky.uv), precipitation_probability: fill(sky.rain), wind_speed_10m: fill(sky.wind) } }; };
-const names = async () => (await page.locator('.fit .pieces b').allInnerTexts()) as string[];
+const names = async () => (await page.locator('.fit .pieces button').evaluateAll((bs: Element[]) => bs.map((b) => b.getAttribute('aria-label')!.replace('. Swap or open', '')))) as string[];
 const open = async (s?: any) => { sky = s ?? sky; await page.goto('about:blank'); await page.goto(SITE); await page.getByRole('heading', { name: 'Today’s outfit' }).waitFor(); if (sky) await page.getByText(new RegExp('^Feels like ' + sky.feels)).waitFor(); };
 
 beforeAll(async () => {
@@ -119,9 +119,10 @@ it('suggests outfits: mild, hot, cold and wet, daycare and newborn sleep', async
   await open({ feels: 4, high: 8, low: 1, uv: 1, rain: 90, wind: 45 }); await page.getByText('Going in the car? Take off Rain suit').waitFor(); await page.waitForTimeout(1500); await page.locator('.fit').screenshot({ path: `${SHOTS}/29-line.png` }); await shot('16-cold-wet', true); expect(await names()).toEqual(expect.arrayContaining(['Rain suit', 'Wool beanie'])); expect(await names()).not.toContain('Gingham sunhat'); await fits();
 });
 it('swaps, saves, notes what was worn and undoes it', async () => {
-  await open({ feels: 16, high: 22, low: 11, uv: 9, rain: 0, wind: 22 }); await page.getByRole('button', { name: /^Idea 1 of/ }).click(); await page.getByRole('button', { name: /^Idea 2 of/ }).waitFor(); const before = await names();
-  await page.getByRole('button', { name: 'Swap item' }).click(); await shot('17-swap'); await page.locator('.sheet .pick-item').first().click(); const after = await names(); expect(after).not.toEqual(before);
-  await page.getByRole('button', { name: 'Wore this today' }).click(); await page.getByRole('button', { name: 'Worn today. Tap to undo' }).waitFor(); expect(await names()).toEqual(after);
+  await open({ feels: 16, high: 22, low: 11, uv: 9, rain: 0, wind: 22 }); await page.getByRole('button', { name: /^Another idea. Showing 1 of/ }).click(); await page.getByRole('button', { name: /^Another idea. Showing 2 of/ }).waitFor(); const before = await names();
+  for (const gone of ['Swap item', /^Idea/]) expect(await page.getByRole('button', { name: gone }).count()).toBe(0);
+  await page.locator('.fit .pieces button').first().click(); await shot('17-swap'); await page.locator('.sheet .pick-item').first().click(); const after = await names(); expect(after).not.toEqual(before);
+  await page.getByRole('button', { name: 'Outfit check!' }).click(); await page.getByRole('button', { name: 'Worn today', exact: true }).waitFor(); expect(await names()).toEqual(after);
   await page.getByRole('button', { name: 'Save outfit' }).click(); await page.getByLabel('Name (optional)').fill('Park day'); await page.locator('.sheet').getByRole('button', { name: 'Save outfit' }).click(); await page.getByText('Outfit saved').waitFor();
   await page.goto(`${SITE}#/outfits`); await page.getByRole('heading', { name: 'Park day' }).waitFor(); await page.getByText('Worn lately').waitFor(); await shot('18-outfits', true); await fits();
   await page.goto(`${SITE}#/`); await page.getByText('Today’s outfit').waitFor();

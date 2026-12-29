@@ -6,12 +6,11 @@ import { db } from '../lib/supabase';
 import type { Item } from '../lib/types';
 import { CHRISTCHURCH, getWeather, sky, type Weather } from '../lib/weather';
 import { WashingLine } from './WashingLine';
-import { Field, go, Photo, Sheet, today } from '../ui';
+import { Field, go, Icon, Photo, Sheet, today } from '../ui';
 
 export const WHERE: Record<Where, string> = { indoors: 'Indoors', outdoors: 'Outdoors', daycare: 'Daycare', car: 'Car', sleep: 'Sleep' };
 // Car is no longer a choice, only a reminder on bulky clothes. Its label stays for outfits saved earlier.
 const PLACES: Where[] = ['indoors', 'outdoors', 'daycare', 'sleep'];
-const SLOT = { torso: 'Clothes', legs: 'Bottoms', feet: 'Feet', head: 'Hat', hands: 'Hands', bag: 'Sleep bag' };
 const Link = ({ tip }: { tip: Tip }) => tip.source ? <> <a href={SOURCES[tip.source].url} target="_blank" rel="noreferrer">{SOURCES[tip.source].label}</a></> : null;
 
 function Stepper({ label, value, unit, min, max, onChange }: { label: string; value: number; unit: string; min: number; max: number; onChange: (n: number) => void }) {
@@ -20,7 +19,7 @@ function Stepper({ label, value, unit, min, max, onChange }: { label: string; va
 }
 
 export function Today() {
-  const { child, items, household, settings, wears, outfitItems, sets, reload, say } = useStore();
+  const { child, items, household, settings, wears, outfitItems, sets, photos, reload, say } = useStore();
   const place = settings ?? CHRISTCHURCH;
   const [weather, setWeather] = useState<Weather | null>(null), [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading'), [again, setAgain] = useState(0);
   const [where, setWhere] = useState<Where>('outdoors');
@@ -82,15 +81,15 @@ export function Today() {
       : !weather && <Stepper label="Feels like outside" value={manual} unit="°" min={-10} max={42} onChange={setManual} />}
     <Stepper label={where === 'sleep' ? 'Layers you’d wear to bed' : 'Layers you’d wear'} value={yours} unit="" min={1} max={4} onChange={(v) => setMine({ ...mine, [spot]: v })} />
     <div className="card fit">
-      {pieces.length > 0 && <WashingLine key={pieces.map((p) => p.item.id).join()} items={pieces.map((p, k) => ({ key: p.item.id, view: <button className={p.item.cut ? 'cut' : undefined} onClick={() => setSwap(k)} aria-label={`${p.item.name}. Swap or open`}><Photo path={p.item.cut ?? p.item.photo} alt="" /><b>{p.item.name}</b><span>{SLOT[p.slot]}{p.item.tog !== null && `, ${p.item.tog} TOG`}</span></button> }))} />}
+      {pieces.length > 0 && <div className="tools"><button className="round" aria-label="Save outfit" onClick={() => setNaming(true)}><Icon name="save" size={22} /></button>
+        {answer.ideas.length > 1 && <button className="round" aria-label={`Another idea. Showing ${(at % answer.ideas.length) + 1} of ${answer.ideas.length}`} onClick={() => { setAt(at + 1); setChanged(null); }}><Icon name="refresh" size={22} /></button>}</div>}
+      {pieces.length > 0 && <WashingLine key={pieces.map((p) => p.item.id).join()} items={pieces.map((p, k) => ({ key: p.item.id, view: <button className={p.item.cut ? 'cut' : undefined} onClick={() => setSwap(k)} aria-label={`${p.item.name}. Swap or open`}><Photo path={p.item.cut ?? p.item.photo} alt="" none={p.item.name} />{p.item.photo && !photos.get(p.item.id)?.length && <small>{p.item.name}</small>}</button> }))} />}
+      {pieces.length > 0 && <button className="primary check-in" aria-pressed={!!sameWear} disabled={busy} onClick={wear}>{sameWear ? 'Worn today' : 'Outfit check!'}</button>}
       {idea.missing.length > 0 && <div className="note"><b>{pieces.length ? 'Still needed' : 'Nothing here suits yet'}</b><ul>{idea.missing.map((m) => <li key={m}>{m}</li>)}</ul><p>Only clean clothes marked as fitting now are used.</p></div>}
       <p>{answer.why}{matched && ` Keeps ${matched.name} together.`}</p>
       <p className="hint">General guidance. <a href={SOURCES[answer.source].url} target="_blank" rel="noreferrer">{SOURCES[answer.source].label}</a></p>
     </div>
     {warnings(pieces, where).map((t) => <p className="note" key={t.text}>{t.text}<Link tip={t} /></p>)}
-    {pieces.length > 0 && <><button className="primary" disabled={busy} onClick={wear}>{sameWear ? 'Worn today. Tap to undo' : 'Wore this today'}</button>
-      <div className="trio"><button className="outline" onClick={() => setSwap(0)}>Swap item</button><button className="outline" onClick={() => setNaming(true)}>Save outfit</button>
-        <button className="outline" disabled={answer.ideas.length < 2} onClick={() => { setAt(at + 1); setChanged(null); }}>{answer.ideas.length < 2 ? 'Only idea' : `Idea ${(at % answer.ideas.length) + 1} of ${answer.ideas.length}`}</button></div></>}
     <ul className="tips">{answer.tips.map((t) => <li key={t.text}>{t.text}<Link tip={t} /></li>)}</ul>
     <Sheet title="Swap an item" open={swap !== null} onClose={() => setSwap(null)}>{swap !== null && pieces[swap] && <>
       <div className="tabs" role="group" aria-label="Which item?">{pieces.map((p, k) => <button key={p.item.id} aria-pressed={k === swap} onClick={() => setSwap(k)}>{p.item.name}</button>)}</div>
