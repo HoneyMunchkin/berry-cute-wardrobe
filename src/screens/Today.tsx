@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { guessYours, SOURCES, suggest, swaps, warnings, type Ask, type Piece, type Tip, type Where } from '../lib/outfits';
 import { isPrem, monthsBetween } from '../lib/sizes';
+import { useSwing } from '../lib/swing';
 import { useStore } from '../lib/store';
 import { db } from '../lib/supabase';
 import type { Item } from '../lib/types';
@@ -47,6 +48,8 @@ export function Today() {
   const situation = JSON.stringify([where, feels, yours, child?.id, weather?.at, q.items.map((i) => [i.id, i.status, i.fit])]);
   useEffect(() => { setAt(0); setChanged(null); }, [situation]);
 
+  const swing = useSwing(() => say({ text: 'Your phone said no to motion. Close the app fully, open it and try again.' }));
+
   if (!child) return null;
   const idea = answer.ideas[at % answer.ideas.length], pieces = changed ?? idea.pieces;
   const sameWear = wears.find((w) => !w.undone_at && w.worn_on === today() && pieces.length > 0 && w.child_id === child.id
@@ -81,9 +84,9 @@ export function Today() {
       : !weather && <Stepper label="Feels like outside" value={manual} unit="°" min={-10} max={42} onChange={setManual} />}
     <Stepper label={where === 'sleep' ? 'Layers you’d wear to bed' : 'Layers you’d wear'} value={yours} unit="" min={1} max={4} onChange={(v) => setMine({ ...mine, [spot]: v })} />
     <div className="card fit">
-      {pieces.length > 0 && <div className="tools"><button className="round" aria-label="Save outfit" onClick={() => setNaming(true)}><Icon name="save" size={22} /></button>
+      {pieces.length > 0 && <div className="tools">{swing.can && <button className="round swing" data-swing aria-label="Swing with the phone" aria-pressed={swing.on} onClick={swing.toggle}><Icon name="wind" size={22} /></button>}<button className="round" aria-label="Save outfit" onClick={() => setNaming(true)}><Icon name="save" size={22} /></button>
         {answer.ideas.length > 1 && <button className="round" aria-label={`Another idea. Showing ${(at % answer.ideas.length) + 1} of ${answer.ideas.length}`} onClick={() => { setAt(at + 1); setChanged(null); }}><Icon name="refresh" size={22} /></button>}</div>}
-      {pieces.length > 0 && <WashingLine key={pieces.map((p) => p.item.id).join()} items={pieces.map((p, k) => ({ key: p.item.id, view: <button className={p.item.cut ? 'cut' : undefined} onClick={() => setSwap(k)} aria-label={`${p.item.name}. Swap or open`}><Photo path={p.item.cut ?? p.item.photo} alt="" none={p.item.name} />{p.item.photo && !photos.get(p.item.id)?.length && <small>{p.item.name}</small>}</button> }))} />}
+      {pieces.length > 0 && <WashingLine line={swing.line} key={pieces.map((p) => p.item.id).join()} items={pieces.map((p, k) => ({ key: p.item.id, view: <button className={p.item.cut ? 'cut' : undefined} onClick={() => setSwap(k)} aria-label={`${p.item.name}. Swap or open`}><Photo path={p.item.cut ?? p.item.photo} alt="" none={p.item.name} />{p.item.photo && !photos.get(p.item.id)?.length && <small>{p.item.name}</small>}</button> }))} />}
       {pieces.length > 0 && <button className="primary check-in" aria-pressed={!!sameWear} disabled={busy} onClick={wear}>{sameWear ? 'Picked, tap to undo' : 'Picked for today'}</button>}
       {idea.missing.length > 0 && <div className="note"><b>{pieces.length ? 'Still needed' : 'Nothing here suits yet'}</b><ul>{idea.missing.map((m) => <li key={m}>{m}</li>)}</ul><p>Only clean clothes marked as fitting now are used.</p></div>}
       <p>{answer.why}{matched && ` Keeps ${matched.name} together.`}</p>

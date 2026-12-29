@@ -99,6 +99,27 @@ it('goes back once after an edit, saved from the top or cancelled', async () => 
   await open(); await page.getByRole('button', { name: 'Cancel' }).click(); await here.waitFor(); await page.goBack(); await page.getByLabel(/Search/).first().waitFor(); expect(page.url()).toContain('#/clothes');
   await page.goto(url); await here.waitFor();
 });
+it('swings the washing line with the phone, once the phone says yes', async () => {
+  // Stands in for an iPhone, which must be asked from a tap, and once more each time the app starts.
+  const ctx = await browser.newContext({ ...devices['iPhone 13'], defaultBrowserType: undefined, storageState: await page.context().storageState() }), p = await ctx.newPage(); p.setDefaultTimeout(8000); await ctx.route('https://api.open-meteo.com/**', (r: any) => r.abort());
+  await p.addInitScript(() => { const w = window as any; w.asked = 0; w.answer = sessionStorage.getItem('answer') ?? 'granted'; w.DeviceOrientationEvent.requestPermission = async () => { w.asked++; if (!navigator.userActivation.isActive) throw new Error('no tap'); return w.answer; }; });
+  const tilt = (beta: number, gamma: number) => p.evaluate(([beta, gamma]: number[]) => { dispatchEvent(new DeviceOrientationEvent('deviceorientation', { alpha: 0, beta, gamma })); }, [beta, gamma]);
+  const lean = () => p.locator('.pegged').first().evaluate((e: HTMLElement) => parseFloat(e.style.rotate) || 0), asked = () => p.evaluate(() => (window as any).asked), rest = () => p.waitForTimeout(3500);
+  const button = p.getByRole('button', { name: 'Swing with the phone' }), pressed = () => button.getAttribute('aria-pressed');
+  await p.goto(SITE); await button.waitFor(); expect(await pressed()).toBe('false'); await tilt(50, 40); await p.waitForTimeout(300); expect(await lean()).toBe(0); expect(await asked()).toBe(0);
+  await p.evaluate(() => { (window as any).answer = 'denied'; }); await button.click(); await p.getByText('said no to motion').waitFor(); expect(await pressed()).toBe('false');
+  await p.evaluate(() => { (window as any).answer = 'granted'; }); await button.click(); await p.waitForFunction(() => document.querySelector('.swing')?.getAttribute('aria-pressed') === 'true');
+  // Right side of the phone down: the clothes hang towards it, which is an anticlockwise turn. Then the other way, then level.
+  await tilt(50, 40); await p.waitForTimeout(250); const mid = await lean(); expect(mid).toBeLessThan(-1); await rest(); expect(await lean()).toBeGreaterThan(-20); expect(await lean()).toBeLessThan(-17); await p.locator('.fit').evaluate((e: Element) => e.scrollIntoView()); await p.screenshot({ path: `${process.env.SHOTS ?? '/tmp'}/45-swing.png` });
+  expect(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await tilt(50, -40); await rest(); expect(await lean()).toBeGreaterThan(17); await tilt(50, 0); await rest(); expect(Math.abs(await lean())).toBeLessThan(.5);
+  await p.evaluate(() => { dispatchEvent(new DeviceMotionEvent('devicemotion', { acceleration: { x: 8, y: 0, z: 0 } })); }); await p.waitForTimeout(120); expect(Math.abs(await lean())).toBeGreaterThan(.5);
+  // Next time the app opens, the first tap anywhere starts it again.
+  await p.reload(); await button.waitFor(); expect(await pressed()).toBe('false'); await p.getByText('Today’s outfit').click(); await p.waitForFunction(() => document.querySelector('.swing')?.getAttribute('aria-pressed') === 'true'); expect(await asked()).toBe(1);
+  await button.click(); expect(await pressed()).toBe('false'); await tilt(50, 40); await p.waitForTimeout(300); expect(await lean()).toBe(0);
+  await p.emulateMedia({ reducedMotion: 'reduce' }); await p.reload(); await p.getByText('Today’s outfit').waitFor(); expect(await button.count()).toBe(0);
+  await ctx.close();
+});
 it('moves between clothes with the arrows, swipes left to edit and right to the list', async () => {
   const home = page.url(), touch = await page.context().newCDPSession(page), title = () => page.locator('.bar h1').innerText(), named = (n: string) => page.getByRole('heading', { level: 1, name: n, exact: true }).waitFor();
   const swipe = async (x1: number, x2: number, y1 = 560, y2 = y1) => { await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x1, y: y1 }] }); for (let k = 1; k <= 6; k++) await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x1 + (x2 - x1) * k / 6, y: y1 + (y2 - y1) * k / 6 }] }); await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await page.waitForTimeout(400); };
