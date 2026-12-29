@@ -93,6 +93,10 @@ describe('c. another household', () => {
   it('cannot attach their own rows to our child or item', async () => {
     expect((await b.full.from('items').insert(newItem(b, { child_id: child }))).error?.code).toBe('23503');
     expect((await b.full.from('item_photos').insert({ household_id: b.household, item_id: item, path: `${b.household}/${randomUUID()}.jpg` })).error?.code).toBe('23503');
+    // A cut-out can only be a file in its own household's folder, and only on its own household's photo.
+    const hat = (await b.full.from('items').insert({ household_id: b.household, name: 'X', type: 'hat' }).select('id').single()).data!.id;
+    for (const cutout of [path, 'x.png', `${b.household}/../${path}`]) expect((await b.full.from('item_photos').insert({ household_id: b.household, item_id: hat, path: `${b.household}/${randomUUID()}.jpg`, cutout })).error?.code).toBe('23514');
+    expect((await b.full.from('item_photos').update({ cutout: `${b.household}/${randomUUID()}.png` }).eq('path', path).select()).data).toEqual([]);
   });
   it('cannot use our outfits, items or settings', async () => {
     const mine = { household_id: b.household };

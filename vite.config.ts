@@ -11,11 +11,12 @@ export default defineConfig(({ command, mode }) => {
     if (!key.startsWith('sb_publishable_')) throw new Error('VITE_SUPABASE_PUBLISHABLE_KEY must start with sb_publishable_.');
   }
   const csp = [
-    "default-src 'none'", "script-src 'self'", "style-src 'self'", "font-src 'self'", `img-src 'self' blob: data: ${url}`,
+    "default-src 'none'", "script-src 'self' 'wasm-unsafe-eval'", "style-src 'self'", "font-src 'self'", `img-src 'self' blob: data: ${url}`,
     `connect-src 'self' ${url} https://api.open-meteo.com https://geocoding-api.open-meteo.com`, "manifest-src 'self'", "worker-src 'self'", "base-uri 'none'", "form-action 'none'", "object-src 'none'",
   ].join('; ');
   return {
     base: './',
+    assetsInclude: ['**/*.onnx'],
     build: { target: 'es2022', sourcemap: false, assetsInlineLimit: 0 },
     plugins: [react(), {
       name: 'csp',

@@ -63,9 +63,18 @@ export async function copyPhoto(from: string, household: string): Promise<string
   return path;
 }
 
+export async function savedPhoto(path: string): Promise<Blob> {
+  const { data, error } = await db.storage.from(BUCKET).download(path); if (error) throw error;
+  return data;
+}
+/** Saves a photo without its background, next to the original. */
+export async function uploadCutout(file: Blob, household: string): Promise<string> {
+  const path = `${household}/${crypto.randomUUID()}.png`, { error } = await db.storage.from(BUCKET).upload(path, file, { contentType: 'image/png', cacheControl: '300' }); if (error) throw error;
+  return path;
+}
+
 /** Makes the small copy the AI helper needs from a photo that is already saved. */
 export async function savedForAi(path: string): Promise<Blob> {
-  const { data, error } = await db.storage.from(BUCKET).download(path); if (error) throw error;
-  const bitmap = await createImageBitmap(data);
+  const bitmap = await createImageBitmap(await savedPhoto(path));
   try { return await draw(bitmap, 768, 550_000); } finally { bitmap.close(); }
 }

@@ -52,14 +52,14 @@ export async function unlock(file: Blob, password: string): Promise<{ contents: 
 export async function makeBackup(password: string, say: (s: string) => void) {
   say('Reading the records…');
   const lists = await Promise.all(TABLES.map(everything)), tables = Object.fromEntries(TABLES.map((t, k) => [t, lists[k]])) as Contents['tables'];
-  const paths = [...tables.item_photos.map((p) => p.path as string), ...tables.sets.flatMap((r) => r.photos as string[])], photos = await photosFor(paths, (n) => say(`Reading photos: ${n} of ${paths.length}`));
+  const cuts = tables.item_photos.flatMap((p) => (p.cutout ? [p.cutout as string] : [])), paths = [...tables.item_photos.map((p) => p.path as string), ...tables.sets.flatMap((r) => r.photos as string[]), ...cuts], photos = await photosFor(paths, (n) => say(`Reading photos: ${n} of ${paths.length}`));
   say('Locking the file…');
   const blob = await lock({ version: 1, made_at: new Date().toISOString(), tables, photos: paths.map((path, k) => ({ path, size: photos[k].length })) }, photos, password);
   // Opens the finished file again before calling it good.
   say('Checking the file opens…');
   const back = await unlock(blob, password);
   if (back.contents.tables.items.length !== tables.items.length || back.photos.size !== paths.length) throw new Error('check_failed');
-  return { blob, items: tables.items.length, photos: paths.length };
+  return { blob, items: tables.items.length, photos: paths.length - cuts.length };
 }
 
 /** The same file always gives the same new ids in a household, so running a restore twice finishes it rather than doubling it. */
@@ -74,7 +74,7 @@ async function newIds(household: string, old: string[]) {
 /** Puts a backup into an empty wardrobe, or carries on with one this same file has already started. */
 export async function restore(household: string, c: Contents, photos: Map<string, Uint8Array<ArrayBuffer>>, say: (s: string) => void) {
   // Backups made before sets existed don't have that list.
-  const T = { ...c.tables, sets: c.tables.sets ?? [] }, ids = await newIds(household, [...[T.children, T.measurements, T.sets, T.items, T.outfits, T.wear_log, T.wishes].flatMap((t) => t.map((r) => r.id as string)), ...T.item_photos.map((p) => p.path as string), ...T.sets.flatMap((r) => r.photos as string[])]);
+  const T = { ...c.tables, sets: c.tables.sets ?? [] }, ids = await newIds(household, [...[T.children, T.measurements, T.sets, T.items, T.outfits, T.wear_log, T.wishes].flatMap((t) => t.map((r) => r.id as string)), ...T.item_photos.flatMap((p) => [p.path as string, ...(p.cutout ? [p.cutout as string] : [])]), ...T.sets.flatMap((r) => r.photos as string[])]);
   const id = (old: string) => { const n = ids.get(old); if (!n) throw new Error('not_backup'); return n; }, kid = (old: string | null) => (old ? id(old) : null), ours = new Set(ids.values());
   say('Checking the wardrobe is empty…');
   for (const t of ['children', 'items', 'wishes', 'sets'] as const) if ((await everything(t)).some((r) => !ours.has(r.id))) throw new Error('not_empty');
@@ -111,7 +111,7 @@ export async function restore(household: string, c: Contents, photos: Map<string
   });
   for (const r of T.item_photos) steps.push(async () => {
     const path = await put(r.path);
-    await add('item_photos', { item_id: id(r.item_id), path, position: r.position });
+    await add('item_photos', { item_id: id(r.item_id), path, position: r.position, cutout: r.cutout ? await put(r.cutout) : null });
     if (r.hidden_at) ok(await db.from('item_photos').update({ hidden_at: r.hidden_at }).eq('path', path));
   });
   for (const r of T.outfits) steps.push(async () => {

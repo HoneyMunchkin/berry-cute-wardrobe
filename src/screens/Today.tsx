@@ -82,7 +82,7 @@ export function Today() {
       : !weather && <Stepper label="Feels like outside" value={manual} unit="°" min={-10} max={42} onChange={setManual} />}
     <Stepper label={where === 'sleep' ? 'Layers you’d wear to bed' : 'Layers you’d wear'} value={yours} unit="" min={1} max={4} onChange={(v) => setMine({ ...mine, [spot]: v })} />
     <div className="card fit">
-      {pieces.length > 0 && <WashingLine key={pieces.map((p) => p.item.id).join()} items={pieces.map((p, k) => ({ key: p.item.id, view: <button onClick={() => setSwap(k)} aria-label={`${p.item.name}. Swap or open`}><Photo path={p.item.photo} alt="" /><b>{p.item.name}</b><span>{SLOT[p.slot]}{p.item.tog !== null && `, ${p.item.tog} TOG`}</span></button> }))} />}
+      {pieces.length > 0 && <WashingLine key={pieces.map((p) => p.item.id).join()} items={pieces.map((p, k) => ({ key: p.item.id, view: <button className={p.item.cut ? 'cut' : undefined} onClick={() => setSwap(k)} aria-label={`${p.item.name}. Swap or open`}><Photo path={p.item.cut ?? p.item.photo} alt="" /><b>{p.item.name}</b><span>{SLOT[p.slot]}{p.item.tog !== null && `, ${p.item.tog} TOG`}</span></button> }))} />}
       {idea.missing.length > 0 && <div className="note"><b>{pieces.length ? 'Still needed' : 'Nothing here suits yet'}</b><ul>{idea.missing.map((m) => <li key={m}>{m}</li>)}</ul><p>Only clean clothes marked as fitting now are used.</p></div>}
       <p>{answer.why}{matched && ` Keeps ${matched.name} together.`}</p>
       <p className="hint">General guidance. <a href={SOURCES[answer.source].url} target="_blank" rel="noreferrer">{SOURCES[answer.source].label}</a></p>

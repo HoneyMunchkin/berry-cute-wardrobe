@@ -1,10 +1,11 @@
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import * as O from '../lib/options';
 import { lookalikes } from '../lib/planning';
-import { savedForAi, toBase64, uploadPhoto } from '../lib/photos';
+import { savedForAi, toBase64, uploadCutout, uploadPhoto } from '../lib/photos';
 import { useStore } from '../lib/store';
 import { db } from '../lib/supabase';
 import type { Item, ItemFields } from '../lib/types';
+import { useCutout } from './Cutout';
 import { Check, Chips, Field, go, Select, Top } from '../ui';
 import { AI_LIMIT, AI_OFF, PhotoPicker, usePhotos } from './PhotoPicker';
 
@@ -25,6 +26,9 @@ export function ItemForm({ item, set: into, switcher }: { item?: Item; set?: str
   const [error, setError] = useState(''), [busy, setBusy] = useState(false);
   const id = useRef(item?.id ?? crypto.randomUUID()), created = useRef(!!item);
   const kept = item ? saved.get(item.id) ?? [] : [], pics = usePhotos(kept.length, setError), { fresh, reading } = pics;
+  const main = kept[0] ? { key: kept[0].id, saved: kept[0] } : fresh[0] ? { key: fresh[0].key, fresh: fresh[0] } : null;
+  // On for new photos. For photos already saved, it stays as it was.
+  const cut = useCutout(main, kept[0] ? !!kept[0].cutout : true), cutPath = useRef<{ file: Blob; path: string } | null>(null);
   const set = <K extends keyof ItemFields>(k: K) => (x: ItemFields[K]) => setV((o) => ({ ...o, [k]: x }));
   const text = (k: 'description' | 'label_size' | 'fabric' | 'giver' | 'storage_location' | 'brand', max: number) => ({ value: v[k] ?? '', maxLength: max, onChange: (e: { target: { value: string } }) => set(k)(e.target.value) });
   const number = (k: 'tog' | 'cost' | 'room_min' | 'room_max') => ({ type: 'number', inputMode: 'decimal' as const, min: 0, value: v[k] ?? '', onChange: (e: { target: { value: string } }) => set(k)(e.target.value === '' ? null : Number(e.target.value)) });
@@ -49,14 +53,17 @@ export function ItemForm({ item, set: into, switcher }: { item?: Item; set?: str
     try {
       const clean = Object.fromEntries(Object.entries({ ...v, name: v.name.trim(), ...(v.type === 'sleep_bag' ? {} : { tog: null, room_min: null, room_max: null }) }).map(([k, x]) => [k, typeof x === 'string' ? x.trim() || null : x]));
       for (const p of fresh) await uploadPhoto(p, household);
+      if (cut.on && cut.made && cutPath.current?.file !== cut.made.file) cutPath.current = { file: cut.made.file, path: await uploadCutout(cut.made.file, household) };
+      const cutout = !cut.on ? null : cut.made ? cutPath.current!.path : kept[0]?.cutout ?? null;
       const r = created.current ? await db.from('items').update(clean).eq('id', id.current) : await db.from('items').insert({ ...clean, id: id.current, household_id: household });
       if (r.error) throw r.error;
       created.current = true;
       if (fresh.length) {
         const start = kept.reduce((n, p) => Math.max(n, p.position + 1), 0);
-        const p = await db.from('item_photos').insert(fresh.map((x, i) => ({ household_id: household, item_id: id.current, path: x.path, position: Math.min(9, start + i) })));
+        const p = await db.from('item_photos').insert(fresh.map((x, i) => ({ household_id: household, item_id: id.current, path: x.path, cutout: !kept[0] && i === 0 ? cutout : null, position: Math.min(9, start + i) })));
         if (p.error && p.error.code !== '23505') throw p.error;
       }
+      if (kept[0] && kept[0].cutout !== cutout) { const c = await db.from('item_photos').update({ cutout }).eq('id', kept[0].id); if (c.error) throw c.error; }
       await reload();
       say({ text: item ? 'Changes saved' : `${v.name.trim()} added` });
       location.replace(`#/item/${id.current}`);
@@ -73,6 +80,7 @@ export function ItemForm({ item, set: into, switcher }: { item?: Item; set?: str
   return <><Top title={item ? 'Edit item' : 'Add an item'} /><main>{switcher}{!item && v.set_id && <p>For <b>{sets.find((s) => s.id === v.set_id)?.name}</b>. Shared details are filled in.</p>}<form onSubmit={save} className="form">
     <section aria-label="Photos"><PhotoPicker pics={pics} kept={kept} onHide={hide} />
       <p className="hint">Up to 3 photos of one item. Include the label if you can. Keep your child out of the shot.</p>
+      {cut.view}
       {kept.length + fresh.length > 0 && <div className="ai"><button type="button" className="outline" disabled={ai === 'busy'} onClick={draft}>{ai === 'busy' ? 'Looking at the photo…' : 'Fill in details from the photo'}</button>
         <p role="status">{ai === 'done' ? `${item ? 'AI filled in the empty boxes it could.' : 'Drafted by AI.'} Check every detail before saving.${v.nz_size ? '' : ' The size couldn’t be read, so please add it.'}` : ai === 'idle' || ai === 'busy' ? `This sends the photo to Google’s AI. ${item ? 'It only fills in empty boxes. To get a new description, clear the old one first.' : 'You can also type the details yourself.'}` : ai}</p></div>}
     </section>
@@ -101,7 +109,7 @@ export function ItemForm({ item, set: into, switcher }: { item?: Item; set?: str
     </details>
     {twins.length > 0 && <p className="note" role="status"><b>You may already have this.</b> {twins.map((t) => t.name).join(', ')}: same type and size. You can still save it.</p>}
     {error && <p className="error" role="alert">{error}</p>}
-    <button className="primary" disabled={busy || reading}>{busy ? 'Saving…' : item ? 'Save changes' : 'Save item'}</button>
+    <button className="primary" disabled={busy || reading || cut.busy}>{busy ? 'Saving…' : cut.busy ? 'Removing the background…' : item ? 'Save changes' : 'Save item'}</button>
     {item && <button type="button" className="quiet" onClick={() => go(`/item/${item.id}`)}>Cancel</button>}
   </form></main></>;
 }

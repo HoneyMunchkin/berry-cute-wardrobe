@@ -81,6 +81,12 @@ it('fills in empty boxes from a photo that is already saved, and keeps what was 
   expect(await page.getByLabel('Description').inputValue()).toBe('Soft romper. See'); expect(await page.getByLabel('Name', { exact: true }).inputValue()).toBe('My own name'); expect(await pick('Type').inputValue()).toBe(type);
   await shot('28-saved-photo-ai'); await fits(); await page.getByLabel('Name', { exact: true }).fill(name);
   await page.getByRole('button', { name: 'Save changes' }).click(); await page.getByText('Changes saved').waitFor(); expect(sql(`select description from public.items where id = '${mine}'`)).toBe('Soft romper. See');
+  // The background came off when it was added. It can be put back, then taken off again from the saved photo.
+  const cut = () => sql(`select coalesce(cutout,'none') from public.item_photos where item_id = '${mine}'`), first = cut(); expect(first).toMatch(/\.png$/);
+  const tick = async () => { await page.goto(`${SITE}#/edit/${mine}`); await page.getByLabel('Remove the background').click(); await page.getByRole('button', { name: 'Save changes' }).click({ timeout: 15000 }); await page.getByRole('heading', { name: 'History' }).waitFor(); };
+  await tick(); expect(cut()).toBe('none'); await tick(); expect(cut()).toMatch(/\.png$/); expect(cut()).not.toBe(first);
+  await page.goto(`${SITE}#/edit/${mine}`); await page.waitForFunction(() => (document.querySelector('.cut-view img') as HTMLImageElement)?.naturalWidth > 0); await shot('31-cutout-form', true); await fits();
+  await page.goto(`${SITE}#/item/${mine}`); await page.getByRole('heading', { name: 'History' }).waitFor();
 });
 it('changes status, undoes it, and moves an item to Past items and back', async () => {
   await page.getByRole('button', { name: 'Put in the wash' }).click(); await page.getByRole('button', { name: 'Undo' }).click(); await page.getByRole('button', { name: 'Put in the wash' }).waitFor();
@@ -179,7 +185,7 @@ it('exports, makes a locked backup, and restores it into an empty wardrobe', asy
     outfits: "select o.name,o.place,o.saved,i.name,x.position from public.outfits o join public.outfit_items x on x.outfit_id=o.id join public.items i on i.id=x.item_id where o.household_id=H",
     worn: "select w.worn_on,w.undone_at is null,o.place from public.wear_log w join public.outfits o on o.id=w.outfit_id where w.household_id=H", wishes: "select name,type,nz_size,note,got_at is null,archived_at is null from public.wishes where household_id=H",
     sets: "select s.name,x.n,o.metadata->>'size',o.metadata->>'eTag' from public.sets s cross join lateral unnest(s.photos) with ordinality x(path,n) join storage.objects o on o.name=x.path where s.household_id=H",
-    settings: "select place_name,latitude,longitude from public.settings where household_id=H", photos: "select i.name,p.position,o.metadata->>'size',o.metadata->>'eTag' from public.item_photos p join public.items i on i.id=p.item_id join storage.objects o on o.name=p.path where p.household_id=H" };
+    settings: "select place_name,latitude,longitude from public.settings where household_id=H", photos: "select i.name,p.position,o.metadata->>'size',o.metadata->>'eTag',(select c.metadata->>'eTag' from storage.objects c where c.name=p.cutout) from public.item_photos p join public.items i on i.id=p.item_id join storage.objects o on o.name=p.path where p.household_id=H" };
   for (const [what, q] of Object.entries(pieces)) { const read = (u: string) => sql(q.replace('=H', `=(select household_id from public.household_members where user_id='${u}')`)).split('\n').sort(); const was = read(id); expect(was[0], what).not.toBe(''); expect(read(id2), what).toEqual(was); }
   await p2.waitForFunction(() => [...document.images].some((i) => i.naturalWidth > 0)); await ctx.close();
 }, 60000);

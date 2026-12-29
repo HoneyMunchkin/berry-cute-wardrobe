@@ -1,6 +1,7 @@
 import { lineRows } from '../../src/screens/WashingLine';
 import { describe, expect, it } from 'vitest';
 import { guessYours, suggest, swaps, warnings, type Ask } from '../../src/lib/outfits';
+import { tidyMask } from '../../src/lib/mask';
 import type { Item } from '../../src/lib/types';
 import { readWeather, type Weather } from '../../src/lib/weather';
 
@@ -20,6 +21,14 @@ const names = (q: Ask) => suggest(q).ideas.map((i) => i.pieces.map((p) => p.item
 const types = (q: Ask) => suggest(q).ideas.map((i) => i.pieces.map((p) => p.item.type));
 const torso = (t: string[]) => t.filter((x) => ['singlet', 'bodysuit', 'onesie', 'sleepwear', 'dress', 'top', 'outerwear'].includes(x)).length;
 
+describe('removing a background', () => {
+  const draw = (f: (x: number, y: number) => number) => Float32Array.from({ length: 400 }, (_, p) => f(p % 20, Math.floor(p / 20)));
+  it('keeps the item, drops stray patches, and trims to its edges', () => {
+    const r = tidyMask(draw((x, y) => (x >= 5 && x < 15 && y >= 4 && y < 16 ? 1 : x === 19 && y === 0 ? 0.9 : 0.1)), 20)!;
+    expect(r.box).toEqual([0.25, 0.2, 0.75, 0.8]); expect(r.alpha[10 * 20 + 10]).toBe(255); expect(r.alpha[19]).toBe(0); expect(r.alpha[0]).toBe(0);
+  });
+  it('gives up when nothing stands out', () => { for (const f of [() => 0.2, () => 1, (x: number, y: number) => Number(x === 3 && y === 3)]) expect(tidyMask(draw(f), 20)).toBeNull(); });
+});
 describe('the four situations you asked for', () => {
   it('newborn sleep: bedroom only, no hat, bib, headband, cords, fleece or bulky clothes', () => {
     const q = ask({ where: 'sleep', feels: 20, months: 0, weather: sky({ feels: -2, rain: true }) }), r = suggest(q);
