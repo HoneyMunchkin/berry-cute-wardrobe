@@ -8,15 +8,15 @@ const asker = () => (typeof DeviceOrientationEvent === 'undefined' ? undefined :
 const able = () => typeof DeviceOrientationEvent !== 'undefined' && navigator.maxTouchPoints > 0 && !matchMedia('(prefers-reduced-motion: reduce)').matches;
 let allowed = false;
 
-export function useSwing(refused: () => void) {
-  const line = useRef<HTMLDivElement>(null), no = useRef(refused); no.current = refused;
+export function useSwing(answered: (yes: boolean) => void) {
+  const line = useRef<HTMLDivElement>(null), tell = useRef(answered); tell.current = answered;
   const [can] = useState(able), [on, setOn] = useState(() => localStorage.getItem(KEY) === 'on' || (!asker() && localStorage.getItem(KEY) !== 'off'));
   const [ready, setReady] = useState(() => allowed || !asker());
 
   const ask = async () => {
     const ok = await asker()!().then((a) => a === 'granted', () => false);
     allowed = ok; setReady(ok); setOn(ok); localStorage.setItem(KEY, ok ? 'on' : 'off');
-    if (!ok) no.current();
+    tell.current(ok);
   };
   const toggle = () => { if (on && ready) { setOn(false); localStorage.setItem(KEY, 'off'); } else if (ready) { setOn(true); localStorage.setItem(KEY, 'on'); } else void ask(); };
 

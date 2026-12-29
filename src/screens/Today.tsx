@@ -48,7 +48,7 @@ export function Today() {
   const situation = JSON.stringify([where, feels, yours, child?.id, weather?.at, q.items.map((i) => [i.id, i.status, i.fit])]);
   useEffect(() => { setAt(0); setChanged(null); }, [situation]);
 
-  const swing = useSwing(() => say({ text: 'Your phone said no to motion. Close the app fully, open it and try again.' }));
+  const swing = useSwing((yes) => say(yes ? null : { text: 'Your phone said no to motion. Close the app fully, open it and try again.' }));
 
   if (!child) return null;
   const idea = answer.ideas[at % answer.ideas.length], pieces = changed ?? idea.pieces;

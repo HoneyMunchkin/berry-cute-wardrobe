@@ -109,6 +109,7 @@ it('swings the washing line with the phone, once the phone says yes', async () =
   await p.goto(SITE); await button.waitFor(); expect(await pressed()).toBe('false'); await tilt(50, 40); await p.waitForTimeout(300); expect(await lean()).toBe(0); expect(await asked()).toBe(0);
   await p.evaluate(() => { (window as any).answer = 'denied'; }); await button.click(); await p.getByText('said no to motion').waitFor(); expect(await pressed()).toBe('false');
   await p.evaluate(() => { (window as any).answer = 'granted'; }); await button.click(); await p.waitForFunction(() => document.querySelector('.swing')?.getAttribute('aria-pressed') === 'true');
+  expect(await p.getByText('said no to motion').count()).toBe(0);
   // Right side of the phone down: the clothes hang towards it, which is an anticlockwise turn. Then the other way, then level.
   await tilt(50, 40); await p.waitForTimeout(250); const mid = await lean(); expect(mid).toBeLessThan(-1); await rest(); expect(await lean()).toBeGreaterThan(-20); expect(await lean()).toBeLessThan(-17); await p.locator('.fit').evaluate((e: Element) => e.scrollIntoView()); await p.screenshot({ path: `${process.env.SHOTS ?? '/tmp'}/45-swing.png` });
   expect(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
