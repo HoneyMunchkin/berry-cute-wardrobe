@@ -3,7 +3,7 @@ import { db, logOut } from '../lib/supabase';
 import { Field, Strawberry } from '../ui';
 
 const Frame = ({ title, children }: { title: string; children: React.ReactNode }) =>
-  <main className="login"><div className="gingham tall"><span className="medal"><Strawberry size={64} /></span></div><h1>{title}</h1>{children}</main>;
+  <main className="login"><div className="gingham tall"><span className="medal"><Strawberry size={64} /></span><span className="sprig" aria-hidden="true" /></div><h1>{title}</h1>{children}</main>;
 
 const wrong = (status?: number) => status === 429 ? 'Too many tries. Wait a few minutes, then try again.'
   : status && status < 500 ? null : 'Can’t reach the wardrobe. Check your connection, then try again.';

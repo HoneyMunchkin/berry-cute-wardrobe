@@ -4,6 +4,7 @@ import { useStore } from '../lib/store';
 import { db } from '../lib/supabase';
 import { CHRISTCHURCH, findPlaces, type Place } from '../lib/weather';
 import { back, Field, go, Photo, today, Top } from '../ui';
+import { Drawers } from './Drawers';
 import { WHERE } from './Today';
 
 /** Outfits and sets share one tab, with this switch at the top. */
@@ -32,8 +33,9 @@ export function Outfits() {
       {saved.map((o) => { const out = pieces(o.id).filter((i) => !i || i.status !== 'in_use' || !['fits_now', 'nearly_outgrown'].includes(i.fit ?? '')); return <article className="card left" key={o.id}><h3>{o.name || `${WHERE[o.place]} outfit`}</h3><Row id={o.id} />
         {out.length > 0 && <p className="note">Not ready: {out.map((i) => i?.name ?? 'a removed item').join(', ')}. Check it’s clean, here and still fits.</p>}
         <p className="hint">Saved for {WHERE[o.place].toLowerCase()}. Check today’s weather or room before using it again.</p>
-        <div className="acts"><button className="outline" disabled={busy || out.length > 0} onClick={() => wear(o.id)}>Outfit check!</button><button className="outline" onClick={() => remove(o.id)}>Remove</button></div></article>; })}</section>
-    <section><h2>Worn lately</h2>{worn.length === 0 ? <p>Tap “Outfit check!” on an outfit to start the list.</p> : worn.map((w) => <article key={w.id} className="worn"><p><b>{niceDate(w.worn_on)}</b>, {WHERE[w.place].toLowerCase()}</p><Row id={w.outfit_id} /></article>)}</section></main></>;
+        <div className="acts"><button className="outline" disabled={busy || out.length > 0} onClick={() => wear(o.id)}>All dressed!</button><button className="outline" onClick={() => remove(o.id)}>Remove</button></div></article>; })}</section>
+    <Drawers />
+    <section><h2>Worn lately</h2>{worn.length === 0 ? <p>Tap “All dressed!” on an outfit to start the list.</p> : worn.map((w) => <article key={w.id} className="worn"><p><b>{niceDate(w.worn_on)}</b>, {WHERE[w.place].toLowerCase()}</p><Row id={w.outfit_id} /></article>)}</section></main></>;
 }
 
 export function PlacePage() {

@@ -84,13 +84,13 @@ export function Today() {
       {pieces.length > 0 && <div className="tools"><button className="round" aria-label="Save outfit" onClick={() => setNaming(true)}><Icon name="save" size={22} /></button>
         {answer.ideas.length > 1 && <button className="round" aria-label={`Another idea. Showing ${(at % answer.ideas.length) + 1} of ${answer.ideas.length}`} onClick={() => { setAt(at + 1); setChanged(null); }}><Icon name="refresh" size={22} /></button>}</div>}
       {pieces.length > 0 && <WashingLine key={pieces.map((p) => p.item.id).join()} items={pieces.map((p, k) => ({ key: p.item.id, view: <button className={p.item.cut ? 'cut' : undefined} onClick={() => setSwap(k)} aria-label={`${p.item.name}. Swap or open`}><Photo path={p.item.cut ?? p.item.photo} alt="" none={p.item.name} />{p.item.photo && !photos.get(p.item.id)?.length && <small>{p.item.name}</small>}</button> }))} />}
-      {pieces.length > 0 && <button className="primary check-in" aria-pressed={!!sameWear} disabled={busy} onClick={wear}>{sameWear ? 'Worn today' : 'Outfit check!'}</button>}
+      {pieces.length > 0 && <button className="primary check-in" aria-pressed={!!sameWear} disabled={busy} onClick={wear}>{sameWear ? 'Wearing this today' : 'All dressed!'}</button>}
       {idea.missing.length > 0 && <div className="note"><b>{pieces.length ? 'Still needed' : 'Nothing here suits yet'}</b><ul>{idea.missing.map((m) => <li key={m}>{m}</li>)}</ul><p>Only clean clothes marked as fitting now are used.</p></div>}
       <p>{answer.why}{matched && ` Keeps ${matched.name} together.`}</p>
       <p className="hint">General guidance. <a href={SOURCES[answer.source].url} target="_blank" rel="noreferrer">{SOURCES[answer.source].label}</a></p>
     </div>
     {warnings(pieces, where).map((t) => <p className="note" key={t.text}>{t.text}<Link tip={t} /></p>)}
-    <ul className="tips">{answer.tips.map((t) => <li key={t.text}>{t.text}<Link tip={t} /></li>)}</ul>
+    {answer.tips.length > 0 && <details className="more"><summary>More tips</summary><ul className="tips">{answer.tips.map((t) => <li key={t.text}>{t.text}<Link tip={t} /></li>)}</ul></details>}
     <Sheet title="Swap an item" open={swap !== null} onClose={() => setSwap(null)}>{swap !== null && pieces[swap] && <>
       <div className="tabs" role="group" aria-label="Which item?">{pieces.map((p, k) => <button key={p.item.id} aria-pressed={k === swap} onClick={() => setSwap(k)}>{p.item.name}</button>)}</div>
       {options.length ? <ul className="grid">{options.map((i) => <li key={i.id}><button className="pick-item" onClick={() => replace(i)}><Photo path={i.photo} alt="" /><span className="name">{i.name}</span><span className="sub">{i.nz_size ? `Size ${i.nz_size}` : 'No size yet'}</span></button></li>)}</ul>

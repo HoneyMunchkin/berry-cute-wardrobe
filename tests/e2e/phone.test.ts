@@ -102,7 +102,7 @@ it('browses, searches and filters, and keeps the filter after opening an item', 
   await page.getByRole('button', { name: '000', exact: true }).click(); await shot('10-filter'); await page.getByRole('button', { name: 'Show 3' }).click();
   await page.getByText('3 of 5 items').waitFor(); await page.locator('.grid a').first().click(); await page.getByRole('heading', { name: 'History' }).waitFor(); await page.getByRole('button', { name: 'Back' }).click(); await page.getByText('3 of 5 items').waitFor();
   await page.getByLabel('Search clothes').fill('knitted'); await page.getByText('1 of 5 items').waitFor();
-  await page.goto(`${SITE}#/`); await page.getByText('nearly outgrown').waitFor(); await shot('11-home', true); await fits();
+  await page.goto(`${SITE}#/outfits`); await page.getByRole('heading', { name: 'In the drawers' }).waitFor(); await page.getByText('nearly outgrown').waitFor(); await shot('36-drawers', true); await fits(); await page.goto(`${SITE}#/`); await page.getByText('Today’s outfit').waitFor(); expect(await page.getByText('In the drawers').count()).toBe(0); await shot('11-home', true); await fits();
 });
 it('suggests outfits: mild, hot, cold and wet, daycare and newborn sleep', async () => {
   sql(`insert into public.items (household_id, name, type, warmth, tog, room_min, room_max, fit, nz_size, colours)
@@ -110,7 +110,7 @@ it('suggests outfits: mild, hot, cold and wet, daycare and newborn sleep', async
     ('Cream bodysuit','bodysuit','light',null::numeric,null::smallint,null::smallint,'fits_now','000',array['cream']), ('Stripe bodysuit','bodysuit','light',null,null,null,'fits_now','000',array['blue']), ('Merino cardigan','top','medium',null,null,null,'fits_now','000',array['grey']),
     ('Leggings','bottoms','medium',null,null,null,'fits_now','000',array['grey']), ('Rain suit','outerwear','medium',null,null,null,'fits_now','000',array['yellow']), ('Wool beanie','hat','warm',null,null,null,'fits_now','000',array['cream']),
     ('Light sleep bag','sleep_bag',null,1.0,20,24,'fits_now','000',array['pink'])) x where user_id = '${id}'`);
-  await open(); await fits(); await shot('13-mild', true); expect((await names()).length).toBeGreaterThanOrEqual(2);
+  await open(); await fits(); expect(await page.getByText('Slip two fingers').isVisible()).toBe(false); await shot('13-mild'); await page.getByText('More tips').click(); expect(await page.getByText('Slip two fingers').isVisible()).toBe(true); await shot('37-tips', true); expect((await names()).length).toBeGreaterThanOrEqual(2);
   await page.getByRole('button', { name: 'Sleep' }).click(); expect(await names()).toEqual(['Cotton sleepsuit', 'Light sleep bag']); await shot('14-sleep', true);
   await page.getByRole('button', { name: 'Bedroom: more' }).click({ clickCount: 5 }); await page.getByText('Chosen for a 25° bedroom').waitFor(); expect(await names()).not.toContain('Light sleep bag');
   expect(await page.getByRole('button', { name: 'Car', exact: true }).count()).toBe(0);
@@ -122,7 +122,7 @@ it('swaps, saves, notes what was worn and undoes it', async () => {
   await open({ feels: 16, high: 22, low: 11, uv: 9, rain: 0, wind: 22 }); await page.getByRole('button', { name: /^Another idea. Showing 1 of/ }).click(); await page.getByRole('button', { name: /^Another idea. Showing 2 of/ }).waitFor(); const before = await names();
   for (const gone of ['Swap item', /^Idea/]) expect(await page.getByRole('button', { name: gone }).count()).toBe(0);
   await page.locator('.fit .pieces button').first().click(); await shot('17-swap'); await page.locator('.sheet .pick-item').first().click(); const after = await names(); expect(after).not.toEqual(before);
-  await page.getByRole('button', { name: 'Outfit check!' }).click(); await page.getByRole('button', { name: 'Worn today', exact: true }).waitFor(); expect(await names()).toEqual(after);
+  await page.getByRole('button', { name: 'All dressed!' }).click(); await page.getByRole('button', { name: 'Wearing this today' }).waitFor(); expect(await names()).toEqual(after);
   await page.getByRole('button', { name: 'Save outfit' }).click(); await page.getByLabel('Name (optional)').fill('Park day'); await page.locator('.sheet').getByRole('button', { name: 'Save outfit' }).click(); await page.getByText('Outfit saved').waitFor();
   await page.goto(`${SITE}#/outfits`); await page.getByRole('heading', { name: 'Park day' }).waitFor(); await page.getByText('Worn lately').waitFor(); await shot('18-outfits', true); await fits();
   await page.goto(`${SITE}#/`); await page.getByText('Today’s outfit').waitFor();
