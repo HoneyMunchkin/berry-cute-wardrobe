@@ -21,4 +21,4 @@ Setting it up for real: see [SETUP.md](SETUP.md).
 
 Replace the key where it was made, straight away. Deleting the file is not enough, because it stays in the history.
 
-Fonts: Figtree and Grandstander (SIL Open Font Licence). Icons: Tabler Icons (MIT). Background removal: U²-Net small model (Apache 2.0), run on the phone with ONNX Runtime Web (MIT). Strawberry and cake pictures: made for this app with Canva’s image generator.
+Fonts: Figtree and Grandstander (SIL Open Font Licence). Icons, and the shapes in the weather pictures: Tabler Icons (MIT). Background removal: U²-Net small model (Apache 2.0), run on the phone with ONNX Runtime Web (MIT). Strawberry, cake and sun pictures: made for this app with Canva’s image generator.

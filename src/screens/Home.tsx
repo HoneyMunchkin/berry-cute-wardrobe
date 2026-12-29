@@ -11,7 +11,7 @@ export function Home() {
   return <>
     <header className="gingham"><div className="bar brand"><Strawberry /><div><h1>The Berry Patch</h1>
       <p>{child ? `${child.nickname}, ${ageText(child)}${size ? `, size ${size.size}` : ''}` : 'Add your child to begin'}</p></div>
-      <button className="round butter" aria-label="Child details" onClick={() => go('/children')}>{child ? child.nickname[0].toUpperCase() : '+'}</button></div>{owned.length > 0 && children.length < 2 && <span className="paint corner jar-art" aria-hidden="true" />}</header>
+      <button className="round butter" aria-label="Child details" onClick={() => go('/children')}>{child ? child.nickname[0].toUpperCase() : '+'}</button></div></header>
     <main>
       {children.length > 1 && <div className="tabs" role="group" aria-label="Which child?">{children.map((c) => <button key={c.id} aria-pressed={c.id === child?.id} onClick={() => pickChild(c.id)}>{c.nickname}</button>)}</div>}
       {!child && <section className="card"><h2>Who are the clothes for?</h2><p>Add a nickname and a birth or due date, so sizes and ages work.</p><button className="primary" onClick={() => go('/children')}>Add your child</button></section>}

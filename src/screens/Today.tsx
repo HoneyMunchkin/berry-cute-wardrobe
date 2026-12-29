@@ -5,7 +5,7 @@ import { useSwing } from '../lib/swing';
 import { useStore } from '../lib/store';
 import { db } from '../lib/supabase';
 import type { Item } from '../lib/types';
-import { CHRISTCHURCH, getWeather, sky, type Weather } from '../lib/weather';
+import { CHRISTCHURCH, getWeather, picture, sky, type Weather } from '../lib/weather';
 import { WashingLine } from './WashingLine';
 import { Field, go, Icon, Photo, Sheet, today } from '../ui';
 
@@ -75,7 +75,7 @@ export function Today() {
   const options = swap === null ? [] : swaps(q, pieces, swap);
 
   return <section aria-labelledby="outfit">
-    <a className="weather" href="#/place" aria-label="Weather. Change town">{weather ? <><b>Feels like {weather.feels}° in {place.place_name}</b><span>High {weather.high}°, low {weather.low}°. {sky(weather)}.</span></>
+    <a className="weather" href="#/place" aria-label="Weather. Change town">{state !== 'loading' && <span className={`paint skyart ${weather ? `sky-${picture(weather)}` : 'jar-art'}`} aria-hidden="true" />}{weather ? <><b>Feels like {weather.feels}° in {place.place_name}</b><span>High {weather.high}°, low {weather.low}°. {sky(weather)}.</span></>
       : <><b>{state === 'loading' ? `Checking the weather in ${place.place_name}…` : 'Can’t get the weather'}</b>{state === 'failed' && <span>Set the outside temperature yourself below.</span>}</>}</a>
     {state === 'failed' && <button className="link start" onClick={() => setAgain(again + 1)}>Try the weather again</button>}
     <h2 id="outfit">Today’s outfit</h2>

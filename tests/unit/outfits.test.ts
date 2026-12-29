@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { guessYours, lineRows, suggest, swaps, warnings, type Ask } from '../../src/lib/outfits';
 import { tidyMask } from '../../src/lib/mask';
 import type { Item } from '../../src/lib/types';
-import { readWeather, type Weather } from '../../src/lib/weather';
+import { picture, readWeather, sky as words, type Weather } from '../../src/lib/weather';
 
 let n = 0;
 const it_ = (name: string, type: string, more: Partial<Item> = {}): Item => ({ id: `i${String(++n).padStart(2, '0')}`, household_id: 'h', child_id: null, name, type, description: null, nz_size: '000', label_size: null, layer: null, warmth: null, tog: null,
@@ -14,7 +14,7 @@ const drawer = [it_('White singlet', 'singlet', { warmth: 'light' }), it_('Strip
   it_('Cotton sleepsuit', 'sleepwear', { warmth: 'light' }), it_('Fleece sleepsuit', 'sleepwear', { fabric: 'Polar fleece', warmth: 'warm' }), it_('Ribbon nightie', 'sleepwear', { has_cords: true }),
   it_('Light bag', 'sleep_bag', { tog: 1, room_min: 20, room_max: 24 }), it_('Warm bag', 'sleep_bag', { tog: 2.5, room_min: 16, room_max: 20 }),
   it_('In the wash top', 'top', { status: 'in_wash' }), it_('Donated dress', 'dress', { status: 'donated' }), it_('Too big onesie', 'onesie', { fit: 'too_big' }), it_('Outgrown onesie', 'onesie', { fit: 'outgrown' })];
-const sky = (o: Partial<Weather>): Weather => ({ feels: 16, high: 20, low: 14, uv: 1, wind: 10, rain: false, code: 1, at: 0, ...o });
+const sky = (o: Partial<Weather>): Weather => ({ feels: 16, high: 20, low: 14, uv: 1, wind: 10, rain: false, code: 1, night: false, at: 0, ...o });
 const ask = (o: Partial<Ask>): Ask => { const q = { where: 'outdoors', feels: 16, weather: sky({}), months: 4, nickname: 'Pip', items: drawer, month: 11, ...o } as Ask; return { ...q, yours: o.yours ?? guessYours(q.where, q.feels) }; };
 const names = (q: Ask) => suggest(q).ideas.map((i) => i.pieces.map((p) => p.item.name));
 const types = (q: Ask) => suggest(q).ideas.map((i) => i.pieces.map((p) => p.item.type));
@@ -100,9 +100,14 @@ describe('other rules', () => {
   });
   it('warns about cords and fleece that are showing', () => expect(warnings([{ slot: 'torso', item: it_('Ribbon dress', 'dress', { has_cords: true, fabric: 'polyester' }) }])).toHaveLength(2));
 });
+it('picks a picture that agrees with the words', () => {
+  for (const [o, p, w] of [[{ code: 0 }, 'sun', 'Dry'], [{ code: 2 }, 'suncloud', 'Dry'], [{ code: 3 }, 'cloud', 'Dry'], [{ code: 0, night: true }, 'moon', 'Dry'], [{ code: 2, night: true }, 'mooncloud', 'Dry'], [{ code: 1, wind: 45 }, 'wind', 'Dry, very windy'],
+    [{ code: 45 }, 'fog', 'Foggy'], [{ code: 0, rain: true }, 'rain', 'Rain about'], [{ code: 61 }, 'rain', 'Rain about'], [{ code: 81, night: true }, 'rain', 'Rain about'], [{ code: 73, rain: true }, 'snow', 'Snow about'], [{ code: 86 }, 'snow', 'Snow about'], [{ code: 95, rain: true, wind: 60 }, 'storm', 'Thunder about']] as [Partial<Weather>, string, string][]) {
+    expect(picture(sky(o))).toBe(p); expect(words(sky(o))).toMatch(new RegExp('^' + w)); }
+});
 it('reads the forecast and looks four hours ahead', () => {
   const now = 1_798_000_000_000, h = Array.from({ length: 48 }, (_, k) => now / 1000 - 7200 + k * 3600);
-  const j = { current: { apparent_temperature: 15.6, precipitation: 0, weather_code: 3, wind_speed_10m: 12 }, daily: { temperature_2m_max: [21.7], temperature_2m_min: [10.8] },
+  const j = { current: { apparent_temperature: 15.6, precipitation: 0, weather_code: 3, wind_speed_10m: 12, is_day: 0 }, daily: { temperature_2m_max: [21.7], temperature_2m_min: [10.8] },
     hourly: { time: h, uv_index: h.map((_, k) => (k === 5 ? 8.7 : k === 12 ? 11 : 1)), precipitation_probability: h.map((_, k) => (k === 12 ? 90 : 10)), wind_speed_10m: h.map(() => 20) } };
-  expect(readWeather(j, now)).toMatchObject({ feels: 16, high: 22, low: 11, uv: 9, rain: false, wind: 20 }); expect(() => readWeather({ ...j, current: {} }, now)).toThrow();
+  expect(readWeather(j, now)).toMatchObject({ feels: 16, high: 22, low: 11, uv: 9, rain: false, wind: 20, night: true }); expect(() => readWeather({ ...j, current: {} }, now)).toThrow();
 });

@@ -14,7 +14,7 @@ const pick = (name: string) => page.getByRole('combobox', { name, exact: true })
 const fits = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 
 let sky: any = { feels: 16, high: 22, low: 11, uv: 9, rain: 0, wind: 22 };
-const forecast = () => { const t0 = Math.floor(Date.now() / 1000), fill = (v: number) => Array(48).fill(v); return { current: { apparent_temperature: sky.feels, precipitation: sky.rain ? 1 : 0, weather_code: 1, wind_speed_10m: sky.wind },
+const forecast = () => { const t0 = Math.floor(Date.now() / 1000), fill = (v: number) => Array(48).fill(v); return { current: { apparent_temperature: sky.feels, precipitation: sky.rain ? 1 : 0, weather_code: sky.code ?? 1, is_day: sky.night ? 0 : 1, wind_speed_10m: sky.wind },
   daily: { temperature_2m_max: [sky.high], temperature_2m_min: [sky.low] }, hourly: { time: fill(0).map((_, i) => t0 + i * 3600), uv_index: fill(sky.uv), precipitation_probability: fill(sky.rain), wind_speed_10m: fill(sky.wind) } }; };
 const names = async () => (await page.locator('.fit .pieces button').evaluateAll((bs: Element[]) => bs.map((b) => b.getAttribute('aria-label')!.replace('. Swap or open', '')))) as string[];
 const open = async (s?: any) => { sky = s ?? sky; await page.goto('about:blank'); await page.goto(SITE); await page.getByRole('heading', { name: 'Today’s outfit' }).waitFor(); if (sky) await page.getByText(new RegExp('^Feels like ' + sky.feels)).waitFor(); };
@@ -223,6 +223,15 @@ it('keeps a baby blanket with its own size, and never asks for a clothing size',
   await page.goto(`${SITE}#/add`); await page.getByLabel('Name', { exact: true }).fill('Muslin wrap'); await pick('Type').selectOption('blanket'); await page.getByText('never picked for an outfit').waitFor(); expect(await page.getByLabel('NZ size').count()).toBe(0); expect(await page.getByLabel('Fit', { exact: true }).count()).toBe(0);
   await page.getByLabel('Size (optional)').fill('100 x 80 cm'); await page.getByRole('button', { name: 'Save item' }).click(); await page.getByRole('heading', { name: 'History' }).waitFor(); expect(await page.locator('.sizetag').count()).toBe(0); await shot('48-blanket', true);
   await page.goto(`${SITE}#/clothes?type=blanket`); await page.getByText('100 x 80 cm').waitFor(); await page.goto(`${SITE}#/clothes?marks=no_size`); await page.getByText('Muslin wrap').waitFor({ state: 'detached' }); await page.getByRole('button', { name: 'Filter (1)' }).waitFor();
+});
+it('changes the picture beside the weather', async () => {
+  const was = sky, day = { feels: 16, high: 22, low: 11, uv: 4, rain: 0, wind: 12 };
+  for (const [name, o] of Object.entries({ sun: {}, suncloud: { code: 2 }, cloud: { code: 3 }, rain: { rain: 90 }, storm: { code: 95 }, snow: { code: 73 }, wind: { wind: 45 }, fog: { code: 45 }, moon: { night: true }, mooncloud: { code: 2, night: true } })) {
+    await open({ ...day, ...o }); const art = page.locator('.weather .skyart'); expect(await art.getAttribute('class')).toBe(`paint skyart sky-${name}`);
+    expect(await art.evaluate(async (e: Element) => { const i = new Image(); i.src = getComputedStyle(e).backgroundImage.slice(5, -2); await i.decode(); return i.naturalWidth; })).toBeGreaterThan(200);
+    await page.waitForTimeout(150); await page.screenshot({ path: `${SHOTS}/w-${name}.png`, clip: { x: 0, y: 0, width: 390, height: 300 } }); await fits();
+  }
+  await open(was);
 });
 it('keeps baby gear apart from the clothes, with a short form', async () => {
   await page.goto(`${SITE}#/clothes`); await page.locator('.grid a').first().waitFor(); const clothes = await page.locator('.grid .name').count();
