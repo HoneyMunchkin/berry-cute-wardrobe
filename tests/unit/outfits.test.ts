@@ -1,3 +1,4 @@
+import { lineRows } from '../../src/screens/WashingLine';
 import { describe, expect, it } from 'vitest';
 import { guessYours, suggest, swaps, warnings, type Ask } from '../../src/lib/outfits';
 import type { Item } from '../../src/lib/types';
@@ -71,6 +72,9 @@ describe('other rules', () => {
     expect(names(ask({ items: mine, feels: 18 })).some((x) => x.includes('Zebra set top') && x.includes('Zebra set leggings'))).toBe(true);
     expect(names(ask({ items: mine, where: 'sleep', feels: 18 })).flat()).not.toContain('Zebra set hat');
     expect(names(ask({ items: mine.map((i) => (i.name === 'Zebra set leggings' ? { ...i, status: 'lost' } : i)), feels: 18 })).flat()).not.toContain('Zebra set leggings');
+  });
+  it('hangs pieces in even rows on the washing line', () => {
+    for (const [n, want] of [[1, [1]], [3, [3]], [4, [2, 2]], [5, [3, 2]], [7, [3, 2, 2]]] as const) { const rows = lineRows([...Array(n).keys()]); expect(rows.map((r) => r.length)).toEqual(want); expect(rows.flat()).toEqual([...Array(n).keys()]); }
   });
   it('warns about cords and fleece that are showing', () => expect(warnings([{ slot: 'torso', item: it_('Ribbon dress', 'dress', { has_cords: true, fabric: 'polyester' }) }])).toHaveLength(2));
 });
