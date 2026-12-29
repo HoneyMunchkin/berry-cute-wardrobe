@@ -2,6 +2,7 @@ import { expect, it, vi } from 'vitest';
 vi.mock('../../src/lib/supabase', () => ({ db: {}, BUCKET: 'wardrobe' }));
 import { cell, lock, unlock, type Contents } from '../../src/lib/backup';
 import { gaps, lookalikes, maybeOutgrown } from '../../src/lib/planning';
+import { expiry, money, usable } from '../../src/lib/giftcards';
 import { sorted } from '../../src/lib/sort';
 import type { Item } from '../../src/lib/types';
 
@@ -29,4 +30,10 @@ it('sorts by date added, name, and size from youngest up', () => {
   const at = (name: string, nz_size: string | null, day: number) => thing(name, 'top', nz_size as string, { created_at: `2026-12-0${day}T00:00:00Z` }), order = (by: Parameters<typeof sorted>[1]) => sorted([at('banana', '1', 1), at('Apple', '0000', 3), at('cherry', null, 4), at('Top 10', '00000', 5), at('Top 2', '1', 2)], by).map((i) => i.name);
   expect(order('newest')).toEqual(['Top 10', 'cherry', 'Apple', 'Top 2', 'banana']); expect(order('oldest')).toEqual(['banana', 'Top 2', 'Apple', 'cherry', 'Top 10']);
   expect(order('name')).toEqual(['Apple', 'banana', 'cherry', 'Top 2', 'Top 10']); expect(order('age')).toEqual(['Top 10', 'Apple', 'banana', 'Top 2', 'cherry']);
+});
+it('lists gift cards with the soonest to expire first, and leaves out used and expired ones', () => {
+  const card = (shop: string, balance: number, expires_on: string | null) => ({ id: shop, shop, amount: 50, balance, expires_on, giver: null, kept_in: null, note: null, archived_at: null });
+  expect(usable([card('none', 5, null), card('late', 5, '2028-01-01'), card('soon', 5, '2026-12-30'), card('used', 0, null), card('gone', 5, '2026-12-28'), card('today', 5, '2026-12-29')], '2026-12-29').map((c) => c.shop)).toEqual(['today', 'soon', 'late', 'none']);
+  const on = (d: string) => expiry({ expires_on: d }, '2026-12-29').text; expect(on('2026-12-28')).toBe('Expired'); expect(on('2026-12-29')).toBe('Expires today'); expect(on('2026-12-30')).toBe('Expires tomorrow'); expect(on('2027-02-27')).toBe('Expires in 60 days'); expect(on('2027-02-28')).toMatch(/^Expires 28 Feb/);
+  expect([money(50), money(12.5), money(1200)]).toEqual(['$50', '$12.50', '$1,200']);
 });

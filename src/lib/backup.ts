@@ -3,7 +3,7 @@ import { BUCKET, db } from './supabase';
 import type { Item, SetRow } from './types';
 
 // One locked file with every record and photo. It is made on the phone, and the password never leaves it.
-const TABLES = ['children', 'measurements', 'sets', 'items', 'item_photos', 'item_events', 'outfits', 'outfit_items', 'wear_log', 'wishes', 'settings'] as const;
+const TABLES = ['children', 'measurements', 'sets', 'items', 'item_photos', 'item_events', 'outfits', 'outfit_items', 'wear_log', 'wishes', 'gift_cards', 'settings'] as const;
 const ORDER: Record<string, string[]> = { outfit_items: ['outfit_id', 'item_id'], settings: ['household_id'], measurements: ['measured_on', 'id'], wear_log: ['worn_on', 'id'] };
 type Row = Record<string, any>;
 export type Contents = { version: 1; made_at: string; tables: Record<(typeof TABLES)[number], Row[]>; photos: { path: string; size: number }[] };
@@ -73,11 +73,11 @@ async function newIds(household: string, old: string[]) {
 
 /** Puts a backup into an empty wardrobe, or carries on with one this same file has already started. */
 export async function restore(household: string, c: Contents, photos: Map<string, Uint8Array<ArrayBuffer>>, say: (s: string) => void) {
-  // Backups made before sets existed don't have that list.
-  const T = { ...c.tables, sets: c.tables.sets ?? [] }, ids = await newIds(household, [...[T.children, T.measurements, T.sets, T.items, T.outfits, T.wear_log, T.wishes].flatMap((t) => t.map((r) => r.id as string)), ...T.item_photos.flatMap((p) => [p.path as string, ...(p.cutout ? [p.cutout as string] : [])]), ...T.sets.flatMap((r) => r.photos as string[])]);
+  // Backups made before sets or gift cards existed don't have those lists.
+  const T = { ...c.tables, sets: c.tables.sets ?? [], gift_cards: c.tables.gift_cards ?? [] }, ids = await newIds(household, [...[T.children, T.measurements, T.sets, T.items, T.outfits, T.wear_log, T.wishes, T.gift_cards].flatMap((t) => t.map((r) => r.id as string)), ...T.item_photos.flatMap((p) => [p.path as string, ...(p.cutout ? [p.cutout as string] : [])]), ...T.sets.flatMap((r) => r.photos as string[])]);
   const id = (old: string) => { const n = ids.get(old); if (!n) throw new Error('not_backup'); return n; }, kid = (old: string | null) => (old ? id(old) : null), ours = new Set(ids.values());
   say('Checking the wardrobe is empty…');
-  for (const t of ['children', 'items', 'wishes', 'sets'] as const) if ((await everything(t)).some((r) => !ours.has(r.id))) throw new Error('not_empty');
+  for (const t of ['children', 'items', 'wishes', 'gift_cards', 'sets'] as const) if ((await everything(t)).some((r) => !ours.has(r.id))) throw new Error('not_empty');
 
   const only = (r: Row, keys: string[]) => Object.fromEntries(keys.filter((k) => k in r).map((k) => [k, r[k]]));
   const ok = (r: { error: unknown }) => { if (r.error) throw r.error; };
@@ -123,6 +123,10 @@ export async function restore(household: string, c: Contents, photos: Map<string
   for (const r of T.wishes) steps.push(async () => {
     await add('wishes', { ...only(r, ['name', 'type', 'nz_size', 'note']), id: id(r.id), child_id: kid(r.child_id) });
     if (r.got_at || r.archived_at) ok(await db.from('wishes').update({ got_at: r.got_at, archived_at: r.archived_at }).eq('id', id(r.id)));
+  });
+  for (const r of T.gift_cards) steps.push(async () => {
+    await add('gift_cards', { ...only(r, ['shop', 'amount', 'balance', 'giver', 'expires_on', 'kept_in', 'note']), id: id(r.id) });
+    if (r.archived_at) ok(await db.from('gift_cards').update({ archived_at: r.archived_at }).eq('id', id(r.id)));
   });
   for (const r of T.settings.slice(0, 1)) steps.push(() => add('settings', only(r, ['place_name', 'latitude', 'longitude'])));
   for (const [k, step] of steps.entries()) { say(`Putting things back: ${k + 1} of ${steps.length}`); await step(); }

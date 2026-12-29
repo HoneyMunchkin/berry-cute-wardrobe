@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { admin, anon, JPEG, KEY, person, sql, token, URL_, type Person } from './helpers';
 
-const TABLES = ['households', 'household_members', 'children', 'measurements', 'items', 'item_photos', 'item_events', 'ai_usage', 'settings', 'outfits', 'outfit_items', 'wear_log', 'wishes', 'sets'];
+const TABLES = ['households', 'household_members', 'children', 'measurements', 'items', 'item_photos', 'item_events', 'ai_usage', 'settings', 'outfits', 'outfit_items', 'wear_log', 'wishes', 'gift_cards', 'sets'];
 const BUCKET = 'wardrobe';
 let a: Person, b: Person, child: string, item: string, path: string, outfit: string;
 
@@ -20,7 +20,7 @@ beforeAll(async () => {
   await a.full.from('measurements').insert({ household_id: a.household, child_id: child, height_cm: 61 });
   const o = await a.full.from('outfits').insert({ household_id: a.household, child_id: child, place: 'outdoors', saved: true }).select('id').single(); if (o.error) throw o.error; outfit = o.data.id;
   for (const r of [await a.full.from('outfit_items').insert({ household_id: a.household, outfit_id: outfit, item_id: item }), await a.full.from('wear_log').insert({ household_id: a.household, outfit_id: outfit }),
-    await a.full.from('settings').insert({ household_id: a.household, place_name: 'Christchurch', latitude: -43.53, longitude: 172.63 }), await a.full.from('wishes').insert({ household_id: a.household, name: 'Hat' }), await a.full.from('sets').insert({ household_id: a.household, name: 'Bunny' })]) if (r.error) throw r.error;
+    await a.full.from('settings').insert({ household_id: a.household, place_name: 'Christchurch', latitude: -43.53, longitude: 172.63 }), await a.full.from('wishes').insert({ household_id: a.household, name: 'Hat' }), await a.full.from('gift_cards').insert({ household_id: a.household, shop: 'Sample shop', amount: 50, balance: 50 }), await a.full.from('sets').insert({ household_id: a.household, name: 'Bunny' })]) if (r.error) throw r.error;
 });
 
 describe('normal use works', () => {
@@ -110,9 +110,11 @@ describe('c. another household', () => {
     expect((await b.full.from('items').update({ set_id: ours }).eq('id', own.data!.id)).error?.code).toBe('23503');
     expect((await b.full.from('sets').update({ name: 'X' }).eq('id', ours).select()).data).toEqual([]);
     for (const photos of [[path], ['x.jpg'], [`${b.household}/../${path}`], Array(4).fill(`${b.household}/11111111-1111-8111-a111-111111111111.jpg`)]) expect((await b.full.from('sets').insert({ ...mine, name: 'X', photos })).error?.code).toBe('23514');
+    expect((await b.full.from('gift_cards').select()).data).toEqual([]); expect((await b.full.from('gift_cards').update({ balance: 0 }).eq('household_id', a.household).select()).data).toEqual([]);
+    expect((await b.full.from('gift_cards').insert({ household_id: a.household, shop: 'X', amount: 5, balance: 5 })).error?.code).toBe('42501');
     expect((await b.full.from('settings').update({ place_name: 'X' }).eq('household_id', a.household).select()).data).toEqual([]);
     expect((await b.full.from('outfits').update({ name: 'X' }).eq('id', outfit).select()).data).toEqual([]);
-    for (const t of ['settings', 'outfits', 'wear_log', 'wishes', 'sets']) expect((await a.full.from(t).update({ household_id: b.household }).eq('household_id', a.household)).error?.code).toBe('42501');
+    for (const t of ['settings', 'outfits', 'wear_log', 'wishes', 'gift_cards', 'sets']) expect((await a.full.from(t).update({ household_id: b.household }).eq('household_id', a.household)).error?.code).toBe('42501');
   });
   it('cannot list, open, link to, replace or add to our photos', async () => {
     const s = b.full.storage.from(BUCKET);
@@ -276,6 +278,9 @@ describe('database checks', () => {
   it('refuse unknown values, long text and impossible numbers', async () => {
     for (const bad of [{ status: 'burned' }, { nz_size: '99' }, { name: 'x'.repeat(81) }, { quantity: 0 }, { tog: 1, type: 'hat' }, { colours: ['<b>'] }, { room_min: 18, type: 'hat' }, { room_min: 24, room_max: 18, type: 'sleep_bag' }, { description: 'x'.repeat(401) }])
       expect((await a.full.from('items').insert(newItem(a, bad))).error?.code, JSON.stringify(bad)).toBe('23514');
+    for (const bad of [{ balance: 51 }, { balance: -1 }, { amount: 0, balance: 0 }, { shop: ' ' }, { note: 'x'.repeat(201) }, { expires_on: '1900-01-01' }])
+      expect((await a.full.from('gift_cards').insert({ household_id: a.household, shop: 'X', amount: 50, balance: 50, ...bad })).error?.code, JSON.stringify(bad)).toBe('23514');
+    expect((await a.full.from('items').insert(newItem(a, { type: 'blanket' }))).error).toBeNull(); expect((await a.full.from('items').insert(newItem(a, { type: 'curtain' }))).error?.code).toBe('23514');
   });
 });
 void admin;

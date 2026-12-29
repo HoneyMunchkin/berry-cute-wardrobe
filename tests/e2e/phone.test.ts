@@ -213,13 +213,37 @@ it('adds a set from one photo, with AI drafts for every piece', async () => {
   expect(await page.locator('.dock [aria-current]').innerText()).toBe('Outfits'); await page.waitForFunction(() => [...document.images].some((i) => i.naturalWidth > 0)); await page.getByRole('button', { name: 'Dismiss' }).click().catch(() => {}); await shot('34-sets-tab');
   await page.getByRole('button', { name: 'Add a set' }).click(); await page.getByLabel('Set name').waitFor();
 });
+it('sorts the clothes, and the arrows follow that order', async () => {
+  await page.goto(`${SITE}#/clothes`); const sort = page.getByLabel('Sort by'), names = () => page.locator('.grid .name').allInnerTexts(); await sort.waitFor(); expect(await sort.inputValue()).toBe('newest'); const first = await names();
+  await sort.selectOption('name'); const abc = await names(); expect(abc).toEqual([...first].sort((a, b) => a.localeCompare(b, 'en-NZ', { sensitivity: 'base', numeric: true }))); await shot('47-sort'); await fits();
+  await page.locator('.grid a').first().click(); await page.getByRole('button', { name: 'Next item' }).click(); await page.getByRole('heading', { level: 1, name: abc[1], exact: true }).waitFor();
+  await page.goto(`${SITE}#/clothes`); await page.reload(); await sort.waitFor(); expect(await sort.inputValue()).toBe('name'); await sort.selectOption('oldest'); const old = await names(); expect(old).toHaveLength(first.length);
+  await sort.selectOption('age'); const sizes = (await page.locator('.grid .sub:nth-of-type(2)').allInnerTexts()).filter((s: string) => s.startsWith('Size')).map((s: string) => ['0000', '000', '00', '0', '1', '2'].indexOf(s.replace('Size ', ''))); expect(sizes).toEqual([...sizes].sort((a, b) => a - b)); await sort.selectOption('newest');
+});
+it('keeps a baby blanket with its own size, and never asks for a clothing size', async () => {
+  await page.goto(`${SITE}#/add`); await page.getByLabel('Name', { exact: true }).fill('Muslin wrap'); await pick('Type').selectOption('blanket'); await page.getByText('never picked for an outfit').waitFor(); expect(await page.getByLabel('NZ size').count()).toBe(0); expect(await page.getByLabel('Fit', { exact: true }).count()).toBe(0);
+  await page.getByLabel('Size (optional)').fill('100 x 80 cm'); await page.getByRole('button', { name: 'Save item' }).click(); await page.getByRole('heading', { name: 'History' }).waitFor(); expect(await page.locator('.sizetag').count()).toBe(0); await shot('48-blanket', true);
+  await page.goto(`${SITE}#/clothes?type=blanket`); await page.getByText('100 x 80 cm').waitFor(); await page.goto(`${SITE}#/clothes?marks=no_size`); await page.getByText('Muslin wrap').waitFor({ state: 'detached' }); await page.getByRole('button', { name: 'Filter (1)' }).waitFor();
+});
+it('adds, spends from, edits and removes gift cards', async () => {
+  const day = (n: number) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10), sheet = page.locator('.sheet[open]');
+  const add = async (shop: string, much: string, from: string, when: string, kept = '') => { await page.getByRole('button', { name: 'Add a gift card' }).click(); await sheet.getByLabel('Shop').fill(shop); await sheet.getByLabel('How much').fill(much); await sheet.getByLabel('Who from').fill(from); if (when) await sheet.getByLabel('Expiry date', { exact: true }).fill(when); await sheet.getByLabel('Where it’s kept').fill(kept); if (shop === 'Sample Baby Shop') await shot('49-gift-form'); await sheet.getByRole('button', { name: 'Save gift card' }).click(); await page.getByRole('heading', { name: shop }).waitFor(); };
+  await page.goto(`${SITE}#/more`); await page.getByRole('link', { name: 'Gift cards' }).click(); await page.getByText('No gift cards to spend').waitFor();
+  await add('Sample Books', '20', '', ''); await add('Sample Department Store', '100', 'Nana', day(400), 'Drawer'); await add('Sample Baby Shop', '50', 'Aunty', day(20), 'Email');
+  expect(await page.locator('.gift h3').allInnerTexts()).toEqual(['Sample Baby Shop', 'Sample Department Store', 'Sample Books']); await page.getByText('$170').waitFor(); await page.getByText('Expires in 20 days').waitFor();
+  await page.getByRole('button', { name: 'Spend from Sample Baby Shop' }).click(); await sheet.getByLabel('How much did you spend?').fill('12.50'); await sheet.getByRole('button', { name: 'Save' }).click(); await page.getByText('$37.50 left at').waitFor(); await page.getByText('Was $50').waitFor(); await page.getByRole('button', { name: 'Dismiss' }).click(); await shot('50-gifts', true); await fits();
+  await page.getByRole('button', { name: 'Spend from Sample Books' }).click(); await sheet.getByRole('button', { name: 'Used all of it' }).click(); await page.getByText('Used up or expired (1)').waitFor(); await page.getByRole('button', { name: 'Undo' }).click(); await page.getByText('$157.50').waitFor();
+  await page.getByRole('button', { name: 'Edit Sample Books' }).click(); await sheet.getByLabel('Expiry date', { exact: true }).fill(day(-1)); await sheet.getByRole('button', { name: 'Save changes' }).click(); await page.getByText('Used up or expired (1)').click(); await page.getByText('Expired', { exact: true }).waitFor(); await page.getByText('$137.50').waitFor();
+  await page.getByRole('button', { name: 'Edit Sample Department Store' }).click(); await sheet.getByRole('button', { name: 'Remove this card' }).click(); await page.getByText('Gift card removed').waitFor(); expect(await page.getByRole('heading', { name: 'Sample Department Store' }).count()).toBe(0);
+  await page.goto(`${SITE}#/more`); await page.getByText('1 expires soon').waitFor(); await shot('51-more');
+});
 it('exports, makes a locked backup, and restores it into an empty wardrobe', async () => {
   const save = async (p: any) => { const [d] = await Promise.all([p.waitForEvent('download'), p.getByRole('link', { name: 'Save the file' }).click()]); const f = `${SHOTS}/${d.suggestedFilename()}`; await d.saveAs(f); return f; };
   await page.goto(`${SITE}#/backup`); await page.getByRole('button', { name: 'Photos and spreadsheet (ZIP)' }).click(); const z = await save(page);
   const listed = JSON.parse(execFileSync('python3', ['-I', '-c', 'import zipfile,sys,json\nz=zipfile.ZipFile(sys.argv[1]);assert z.testzip() is None;print(json.dumps(z.namelist()))', z], { encoding: 'utf8' }));
   expect(listed).toHaveLength(8); expect(listed[0]).toBe('clothes.csv');
   const lock = 'sample backup words 1'; await page.getByLabel('Backup password').fill(lock); await page.getByLabel('Type it again').fill(lock); await page.getByRole('button', { name: 'Make a backup' }).click();
-  await page.getByText('Ready and checked: 15 items and 7 photos.').waitFor({ timeout: 20000 }); await shot('23-backup', true); await fits(); const f = await save(page);
+  await page.getByText('Ready and checked: 16 items and 7 photos.').waitFor({ timeout: 20000 }); await shot('23-backup', true); await fits(); const f = await save(page);
   const raw = readFileSync(f); for (const word of ['nickname', 'romper', 'Leggings', 'Bunny set']) expect(raw.includes(word)).toBe(false);
   // Refuses to touch a wardrobe with things in it.
   const put = async (p: any, w: string) => { await p.getByLabel('Backup file').setInputFiles(f); await p.getByLabel('Password for this file').fill(w); await p.getByRole('button', { name: 'Restore' }).click(); };
@@ -243,6 +267,7 @@ it('exports, makes a locked backup, and restores it into an empty wardrobe', asy
     outfits: "select o.name,o.place,o.saved,i.name,x.position from public.outfits o join public.outfit_items x on x.outfit_id=o.id join public.items i on i.id=x.item_id where o.household_id=H",
     worn: "select w.worn_on,w.undone_at is null,o.place from public.wear_log w join public.outfits o on o.id=w.outfit_id where w.household_id=H", wishes: "select name,type,nz_size,note,got_at is null,archived_at is null from public.wishes where household_id=H",
     sets: "select s.name,x.n,o.metadata->>'size',o.metadata->>'eTag' from public.sets s cross join lateral unnest(s.photos) with ordinality x(path,n) join storage.objects o on o.name=x.path where s.household_id=H",
+    gifts: "select shop,amount,balance,giver,expires_on,kept_in,note,archived_at is null from public.gift_cards where household_id=H",
     settings: "select place_name,latitude,longitude from public.settings where household_id=H", photos: "select i.name,p.position,o.metadata->>'size',o.metadata->>'eTag',(select c.metadata->>'eTag' from storage.objects c where c.name=p.cutout) from public.item_photos p join public.items i on i.id=p.item_id join storage.objects o on o.name=p.path where p.household_id=H" };
   for (const [what, q] of Object.entries(pieces)) { const read = (u: string) => sql(q.replace('=H', `=(select household_id from public.household_members where user_id='${u}')`)).split('\n').sort(); const was = read(id); expect(was[0], what).not.toBe(''); expect(read(id2), what).toEqual(was); }
   await p2.waitForFunction(() => [...document.images].some((i) => i.naturalWidth > 0)); await ctx.close();

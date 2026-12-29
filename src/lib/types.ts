@@ -13,4 +13,5 @@ export type Outfit = { id: string; child_id: string; name: string | null; place:
 export type OutfitItem = { outfit_id: string; item_id: string; position: number };
 export type Wear = { id: string; outfit_id: string; worn_on: string; undone_at: string | null };
 export type Wish = { id: string; child_id: string | null; name: string; type: string | null; nz_size: string | null; note: string | null; got_at: string | null; archived_at: string | null };
+export type GiftCard = { id: string; shop: string; amount: number; balance: number; giver: string | null; expires_on: string | null; kept_in: string | null; note: string | null; archived_at: string | null };
 export type SetRow = { id: string; name: string; photos: string[] };

@@ -3,12 +3,7 @@ import { ageText, isPrem, niceDate } from '../lib/sizes';
 import { useStore } from '../lib/store';
 import { db } from '../lib/supabase';
 import type { Child } from '../lib/types';
-import { Field, today, Top } from '../ui';
-
-// iPhone's own Reset puts the saved date back instead of emptying the box, so each date has a Clear button.
-const DateBox = ({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) => <div>
-  <Field label={label}><input type="date" min="2000-01-01" value={value} onChange={(e) => onChange(e.target.value)} /></Field>
-  {value && <button type="button" className="link start" aria-label={`Clear ${label.toLowerCase()}`} onClick={() => onChange('')}>Clear</button>}</div>;
+import { DateBox, Field, today, Top } from '../ui';
 
 function Details({ child, done }: { child?: Child; done: () => void }) {
   const { household, reload, say } = useStore();

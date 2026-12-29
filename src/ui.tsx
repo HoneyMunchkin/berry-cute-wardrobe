@@ -59,6 +59,11 @@ export const Select = ({ label, hint, value, options, blank = 'Not set', onChang
   <Field label={label} hint={hint}><select value={value ?? ''} onChange={(e) => onChange(e.target.value || null)}>{blank !== null && <option value="">{blank}</option>}
     {Object.entries(options).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>;
 
+// iPhone's own Reset puts the saved date back instead of emptying the box, so each date has a Clear button.
+export const DateBox = ({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) => <div>
+  <Field label={label}><input type="date" min="2000-01-01" value={value} onChange={(e) => onChange(e.target.value)} /></Field>
+  {value && <button type="button" className="link start" aria-label={`Clear ${label.toLowerCase()}`} onClick={() => onChange('')}>Clear</button>}</div>;
+
 export function Chips({ label, options, value, onChange }: { label: string; options: Record<string, string>; value: string[]; onChange: (v: string[]) => void }) {
   return <fieldset className="chips"><legend>{label}</legend><div>{Object.entries(options).map(([k, v]) =>
     <button type="button" key={k} aria-pressed={value.includes(k)} onClick={() => onChange(value.includes(k) ? value.filter((x) => x !== k) : [...value, k])}>{v}</button>)}</div></fieldset>;
