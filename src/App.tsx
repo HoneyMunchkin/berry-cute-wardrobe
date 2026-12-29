@@ -21,11 +21,11 @@ function useRoute() {
 }
 
 const More = () => <><header className="gingham"><div className="bar"><h1 className="lone">More</h1></div></header><main>
-  <nav className="menu" aria-label="More"><a href="#/sets">Sets</a><a href="#/next">Next size up</a><a href="#/wishes">Wish list</a><a href="#/past">Past items</a><a href="#/children">Children, height and weight</a><a href="#/place">Weather town</a><a href="#/backup">Backup and export</a></nav>
+  <nav className="menu" aria-label="More"><a href="#/next">Next size up</a><a href="#/wishes">Wish list</a><a href="#/past">Past items</a><a href="#/children">Children, height and weight</a><a href="#/place">Weather town</a><a href="#/backup">Backup and export</a></nav>
   <button className="outline" onClick={logOut}>Log out</button><p className="hint">Logging out clears everything this app kept on this phone.</p></main></>;
 
-function Add({ set }: { set: string | null }) {
-  const [many, setMany] = useState(false);
+function Add({ set, asSet }: { set: string | null; asSet: boolean }) {
+  const [many, setMany] = useState(asSet);
   const pick = <div className="where pair" role="group" aria-label="What are you adding?"><button aria-pressed={!many} onClick={() => setMany(false)}>One item</button><button aria-pressed={many} onClick={() => setMany(true)}>A set</button></div>;
   return set ? <ItemForm set={set} /> : many ? <SetForm switcher={pick} /> : <ItemForm switcher={pick} />;
 }
@@ -39,13 +39,13 @@ function Shell() {
   useEffect(() => { if (Date.now() - shown.current > 1000) say(null); }, [hash, say]);
   const item = items.find((i) => i.id === id);
   const gone = <main className="centre"><h1>Item not found</h1><p>It may have been removed.</p><a href="#/clothes">See all clothes</a></main>;
-  const view = page === 'clothes' ? <Clothes key={hash} query={query} /> : page === 'past' ? <Clothes key="past" past query={query} /> : page === 'add' ? <Add key={hash} set={query.get('set')} /> : page === 'set' ? <SetPage key={id} id={id} /> : page === 'sets' ? <Sets />
+  const view = page === 'clothes' ? <Clothes key={hash} query={query} /> : page === 'past' ? <Clothes key="past" past query={query} /> : page === 'add' ? <Add key={hash} set={query.get('set')} asSet={query.get('kind') === 'set'} /> : page === 'set' ? <SetPage key={id} id={id} /> : page === 'sets' ? <Sets />
     : page === 'item' ? (item ? <ItemPage key={id} item={item} /> : gone) : page === 'edit' ? (item ? <ItemForm key={id} item={item} /> : gone) : page === 'children' ? <Children /> : page === 'outfits' ? <Outfits /> : page === 'place' ? <PlacePage /> : page === 'next' ? <Gaps /> : page === 'wishes' ? <Wishes /> : page === 'backup' ? <Backup /> : page === 'more' ? <More /> : <Home />;
   const Tab = ({ to, icon, label, on }: { to: string; icon: 'home' | 'shirt' | 'hanger' | 'menu'; label: string; on: boolean }) => <a href={`#${to}`} aria-current={on ? 'page' : undefined}><Icon name={icon} />{label}</a>;
   return <div className="app">{view}
     {toast && <div className="toast" role="status"><span>{toast.text}</span>{toast.undo && <button onClick={toast.undo}>Undo</button>}<button aria-label="Dismiss" onClick={() => say(null)}><Icon name="close" size={20} /></button></div>}
-    <nav className="dock" aria-label="Main"><Tab to="/" icon="home" label="Home" on={!page} /><Tab to="/clothes" icon="shirt" label="Clothes" on={page === 'clothes' || ['item', 'set'].includes(page)} />
-      <a href="#/add" className="add" aria-label="Add an item"><Icon name="plus" size={36} /></a><Tab to="/outfits" icon="hanger" label="Outfits" on={page === 'outfits'} /><Tab to="/more" icon="menu" label="More" on={['more', 'past', 'children', 'place', 'next', 'wishes', 'backup', 'sets'].includes(page)} /></nav></div>;
+    <nav className="dock" aria-label="Main"><Tab to="/" icon="home" label="Home" on={!page} /><Tab to="/clothes" icon="shirt" label="Clothes" on={page === 'clothes' || page === 'item'} />
+      <a href="#/add" className="add" aria-label="Add an item"><Icon name="plus" size={36} /></a><Tab to="/outfits" icon="hanger" label="Outfits" on={['outfits', 'sets', 'set'].includes(page)} /><Tab to="/more" icon="menu" label="More" on={['more', 'past', 'children', 'place', 'next', 'wishes', 'backup'].includes(page)} /></nav></div>;
 }
 
 export function App() {

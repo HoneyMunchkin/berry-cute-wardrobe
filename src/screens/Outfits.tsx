@@ -6,6 +6,10 @@ import { CHRISTCHURCH, findPlaces, type Place } from '../lib/weather';
 import { back, Field, go, Photo, today, Top } from '../ui';
 import { WHERE } from './Today';
 
+/** Outfits and sets share one tab, with this switch at the top. */
+export const OutfitTabs = ({ on }: { on: 'outfits' | 'sets' }) => <><header className="gingham"><div className="bar"><h1 className="lone">Outfits</h1></div></header>
+  <nav className="where pair switch" aria-label="Outfits or sets"><a href="#/outfits" aria-current={on === 'outfits' ? 'page' : undefined}>Outfits</a><a href="#/sets" aria-current={on === 'sets' ? 'page' : undefined}>Sets</a></nav></>;
+
 export function Outfits() {
   const { child, outfits, outfitItems, wears, items, household, reload, say } = useStore();
   const [busy, setBusy] = useState(false);
@@ -22,7 +26,7 @@ export function Outfits() {
     await reload(); say({ text: 'Outfit removed', undo: async () => { await set(null); await reload(); say(null); } });
   };
   const Row = ({ id }: { id: string }) => <div className="pieces small">{pieces(id).map((i, k) => i ? <a key={i.id} href={`#/item/${i.id}`}><Photo path={i.photo} alt="" /><b>{i.name}</b></a> : <span key={k} className="photo none">Removed</span>)}</div>;
-  return <><header className="gingham"><div className="bar"><h1 className="lone">Outfits</h1></div></header><main>
+  return <><OutfitTabs on="outfits" /><main>
     <button className="primary" onClick={() => go('/')}>See today’s ideas</button>
     <section><h2>Saved</h2>{saved.length === 0 && <p>Save an idea from Home and it’s kept here.</p>}
       {saved.map((o) => { const out = pieces(o.id).filter((i) => !i || i.status !== 'in_use' || !['fits_now', 'nearly_outgrown'].includes(i.fit ?? '')); return <article className="card left" key={o.id}><h3>{o.name || `${WHERE[o.place]} outfit`}</h3><Row id={o.id} />

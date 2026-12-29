@@ -6,6 +6,7 @@ import { setStatus, useStore } from '../lib/store';
 import { db } from '../lib/supabase';
 import type { Item } from '../lib/types';
 import { Check, Chips, Field, go, Photo, Select, Sheet, today, Top } from '../ui';
+import { OutfitTabs } from './Outfits';
 import { SIZE_OPTIONS } from './ItemForm';
 import { AI_LIMIT, AI_OFF, PhotoPicker, usePhotos } from './PhotoPicker';
 
@@ -131,8 +132,8 @@ export function SetPage({ id }: { id: string }) {
 
 export function Sets() {
   const { sets, items } = useStore(), rows = sets.map((s) => ({ s, n: items.filter((i) => i.set_id === s.id) })).filter((r) => r.n.length);
-  return <><Top title="Sets" /><main>{rows.length === 0 ? <section className="card empty"><h2>No sets yet</h2><p>Tap the plus button and choose “A set”. To group clothes you already have, open one and choose “Put in a set”.</p><button className="primary" onClick={() => go('/add')}>Add a set</button></section>
-    : <ul className="grid">{rows.map(({ s, n }) => <li key={s.id}><a href={`#/set/${s.id}`}><Photo path={s.photos[0] ?? n[0].photo} alt="" /><span className="name">{s.name}</span><span className="sub">{n.length} {n.length === 1 ? 'piece' : 'pieces'}</span></a></li>)}</ul>}</main></>;
+  return <><OutfitTabs on="sets" /><main>{rows.length === 0 ? <section className="card empty"><h2>No sets yet</h2><p>Tap the plus button and choose “A set”. To group clothes you already have, open one and choose “Put in a set”.</p><button className="primary" onClick={() => go('/add?kind=set')}>Add a set</button></section>
+    : <><button className="primary" onClick={() => go('/add?kind=set')}>Add a set</button><ul className="grid">{rows.map(({ s, n }) => <li key={s.id}><a href={`#/set/${s.id}`}><Photo path={s.photos[0] ?? n[0].photo} alt="" /><span className="name">{s.name}</span><span className="sub">{n.length} {n.length === 1 ? 'piece' : 'pieces'}</span></a></li>)}</ul></>}</main></>;
 }
 
 /** On an item's page: shows its set, or puts it in one. */

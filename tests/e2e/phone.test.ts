@@ -153,7 +153,10 @@ it('adds a set from one photo, with AI drafts for every piece', async () => {
   await page.getByRole('link', { name: 'Bunny hat' }).click(); await page.getByText('Photo of the whole set').waitFor(); await shot('27-piece', true);
   await page.getByRole('button', { name: 'Take out of the set' }).click(); await page.getByText('Taken out of Bunny set').waitFor(); expect(await page.getByText('Photo of the whole set').count()).toBe(0); await page.evaluate(() => scrollTo(0, 0)); await page.locator('.gallery img').waitFor();
   await page.getByRole('button', { name: 'Put in a set' }).click(); await page.locator('.sheet').getByRole('button', { name: 'Choose' }).click(); await page.getByText('Added to Bunny set').waitFor();
-  await page.goto(`${SITE}#/sets`); await page.getByText('3 pieces').waitFor(); await fits();
+  await page.goto(`${SITE}#/more`); expect(await page.getByRole('link', { name: 'Sets' }).count()).toBe(0);
+  await page.locator('.dock').getByRole('link', { name: 'Outfits' }).click(); await page.getByRole('link', { name: 'Sets', exact: true }).click(); await page.getByText('3 pieces').waitFor(); await fits();
+  expect(await page.locator('.dock [aria-current]').innerText()).toBe('Outfits'); await page.waitForFunction(() => [...document.images].some((i) => i.naturalWidth > 0)); await page.getByRole('button', { name: 'Dismiss' }).click().catch(() => {}); await shot('34-sets-tab');
+  await page.getByRole('button', { name: 'Add a set' }).click(); await page.getByLabel('Set name').waitFor();
 });
 it('exports, makes a locked backup, and restores it into an empty wardrobe', async () => {
   const save = async (p: any) => { const [d] = await Promise.all([p.waitForEvent('download'), p.getByRole('link', { name: 'Save the file' }).click()]); const f = `${SHOTS}/${d.suggestedFilename()}`; await d.saveAs(f); return f; };
