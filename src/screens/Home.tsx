@@ -9,7 +9,7 @@ export function Home() {
   const size = child && suggestSize(child, measurements.find((m) => m.child_id === child.id));
   const owned = items.filter((i) => !isGear(i) && !isPast(i.status) && (!child || !i.child_id || i.child_id === child.id));
   return <>
-    <header className="gingham"><div className="bar brand"><Strawberry /><div><h1>Berry Cute Wardrobe</h1>
+    <header className="gingham"><div className="bar brand"><Strawberry /><div><h1>The Berry Patch</h1>
       <p>{child ? `${child.nickname}, ${ageText(child)}${size ? `, size ${size.size}` : ''}` : 'Add your child to begin'}</p></div>
       <button className="round butter" aria-label="Child details" onClick={() => go('/children')}>{child ? child.nickname[0].toUpperCase() : '+'}</button></div>{owned.length > 0 && children.length < 2 && <span className="paint corner jar-art" aria-hidden="true" />}</header>
     <main>

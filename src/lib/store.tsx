@@ -73,8 +73,8 @@ export function StoreProvider({ children: view, onNoHousehold }: { children: Rea
   }, [data, childId, reload, toast]);
 
   if (state === 'none') return onNoHousehold;
-  if (state === 'error') return <main className="centre"><h1>Can’t load the wardrobe</h1><p>Check your connection, then try again.</p>
+  if (state === 'error') return <main className="centre"><h1>Can’t load The Berry Patch</h1><p>Check your connection, then try again.</p>
     <button className="primary" onClick={() => { setState('loading'); void reload(); }}>Try again</button></main>;
-  if (!store) return <main className="centre" role="status">Opening the wardrobe…</main>;
+  if (!store) return <main className="centre" role="status">Opening The Berry Patch…</main>;
   return <Ctx.Provider value={store}>{view}</Ctx.Provider>;
 }

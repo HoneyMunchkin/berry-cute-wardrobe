@@ -76,7 +76,7 @@ export async function restore(household: string, c: Contents, photos: Map<string
   // Backups made before sets or gift cards existed don't have those lists.
   const T = { ...c.tables, sets: c.tables.sets ?? [], gift_cards: c.tables.gift_cards ?? [] }, ids = await newIds(household, [...[T.children, T.measurements, T.sets, T.items, T.outfits, T.wear_log, T.wishes, T.gift_cards].flatMap((t) => t.map((r) => r.id as string)), ...T.item_photos.flatMap((p) => [p.path as string, ...(p.cutout ? [p.cutout as string] : [])]), ...T.sets.flatMap((r) => r.photos as string[])]);
   const id = (old: string) => { const n = ids.get(old); if (!n) throw new Error('not_backup'); return n; }, kid = (old: string | null) => (old ? id(old) : null), ours = new Set(ids.values());
-  say('Checking the wardrobe is empty…');
+  say('Checking the app is empty…');
   for (const t of ['children', 'items', 'wishes', 'gift_cards', 'sets'] as const) if ((await everything(t)).some((r) => !ours.has(r.id))) throw new Error('not_empty');
 
   const only = (r: Row, keys: string[]) => Object.fromEntries(keys.filter((k) => k in r).map((k) => [k, r[k]]));

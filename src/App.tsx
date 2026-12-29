@@ -59,7 +59,7 @@ export function App() {
   const [session, setSession] = useState<Session | null | undefined>(undefined), [level, setLevel] = useState<string | null>(null);
   const check = useCallback(async () => { const { data } = await db.auth.mfa.getAuthenticatorAssuranceLevel(); setLevel(data?.currentLevel ?? 'aal1'); }, []);
   useEffect(() => { const { data } = db.auth.onAuthStateChange((_e, s) => { setSession(s); if (s) setTimeout(check, 0); else setLevel(null); }); return () => data.subscription.unsubscribe(); }, [check]);
-  if (session === undefined || (session && !level)) return <main className="centre" role="status">Opening the wardrobe…</main>;
+  if (session === undefined || (session && !level)) return <main className="centre" role="status">Opening The Berry Patch…</main>;
   if (!session) return <Login />;
   // This only chooses which screen to show. The database refuses everything until the code is checked.
   if (level !== 'aal2') return <Authenticator onDone={check} />;

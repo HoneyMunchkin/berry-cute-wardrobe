@@ -1,4 +1,4 @@
-# Berry Cute Wardrobe
+# The Berry Patch
 
 A private, installable web app for keeping track of a child's clothes, baby gear and gift cards. This repository holds code only: no photos, names, emails or keys.
 

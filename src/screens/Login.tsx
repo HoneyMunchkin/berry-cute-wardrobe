@@ -6,7 +6,7 @@ const Frame = ({ title, children }: { title: string; children: React.ReactNode }
   <main className="login"><div className="gingham tall"><span className="medal"><span className="paint cake-art" aria-hidden="true" /></span><span className="paint pair-art" aria-hidden="true" /><span className="paint jar-art" aria-hidden="true" /></div><h1>{title}</h1>{children}</main>;
 
 const wrong = (status?: number) => status === 429 ? 'Too many tries. Wait a few minutes, then try again.'
-  : status && status < 500 ? null : 'Can’t reach the wardrobe. Check your connection, then try again.';
+  : status && status < 500 ? null : 'Can’t reach The Berry Patch. Check your connection, then try again.';
 
 export function Login() {
   const [email, setEmail] = useState(''), [password, setPassword] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false);
@@ -17,7 +17,7 @@ export function Login() {
     if (error) { setError(wrong(error.status) ?? 'That email and password don’t match. Check both and try again.'); setPassword(''); }
     setBusy(false);
   };
-  return <Frame title="Berry Cute Wardrobe"><form onSubmit={submit}>
+  return <Frame title="The Berry Patch"><form onSubmit={submit}>
     <Field label="Email"><input type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
     <Field label="Password"><input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
     {error && <p className="error" role="alert">{error}</p>}
@@ -37,7 +37,7 @@ export function Authenticator({ onDone }: { onDone: () => void }) {
       // Clears a half-finished set-up, then starts again.
       for (const f of data.all) if (f.status === 'unverified') await db.auth.mfa.unenroll({ factorId: f.id });
       if (!live) return null;
-      const e = await db.auth.mfa.enroll({ factorType: 'totp', issuer: 'Berry Cute Wardrobe', friendlyName: `Phone ${Date.now()}` });
+      const e = await db.auth.mfa.enroll({ factorType: 'totp', issuer: 'The Berry Patch', friendlyName: `Phone ${Date.now()}` });
       if (e.error) throw e.error;
       return { id: e.data.id, qr: e.data.totp.qr_code, secret: e.data.totp.secret };
     })().then((f) => live && f && setFactor(f), () => live && setError('Can’t start the authenticator step. Log out and try again.'));
@@ -56,7 +56,7 @@ export function Authenticator({ onDone }: { onDone: () => void }) {
       <p>Open an authenticator app on your phone, such as Google Authenticator or 1Password, and add an account by scanning this square.</p>
       <img className="qr" src={factor.qr} alt="Square code to scan with your authenticator app" />
       <p>On this phone already? Add an account by hand with this key instead. Keep it private.</p><code className="secret">{factor.secret}</code>
-    </> : <p>Open your authenticator app and enter the 6-digit code for Berry Cute Wardrobe.</p>}
+    </> : <p>Open your authenticator app and enter the 6-digit code. It may be listed under the app’s old name, Berry Cute Wardrobe.</p>}
     <Field label="6-digit code"><input inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} /></Field>
     {error && <p className="error" role="alert">{error}</p>}
     <button className="primary" disabled={busy || !factor}>{busy ? 'Checking…' : 'Continue'}</button>
